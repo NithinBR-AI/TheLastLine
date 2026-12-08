@@ -58,6 +58,7 @@ def complete(
     start = time.perf_counter()
     first: float | None = None
     parts: list[str] = []
+    finish: str | None = None
     try:
         stream = _get_client().chat.completions.create(
             model=model,
@@ -69,6 +70,7 @@ def complete(
         for chunk in stream:
             if not chunk.choices:
                 continue
+            finish = chunk.choices[0].finish_reason or finish
             piece = chunk.choices[0].delta.content
             if piece:
                 if first is None and piece.strip():
@@ -76,4 +78,9 @@ def complete(
                 parts.append(piece)
     except Exception as exc:  # noqa: BLE001 - adapter boundary, report as data
         return Completion("", first, time.perf_counter() - start, f"{type(exc).__name__}: {str(exc)[:160]}")
-    return Completion(clean("".join(parts)), first, time.perf_counter() - start)
+    elapsed = time.perf_counter() - start
+    text = clean("".join(parts))
+    if finish is None:
+        # Seen in P0: the stream ended early with a partial word ("You", "I").
+        return Completion(text, first, elapsed, "stream ended without a finish reason")
+    return Completion(text, first, elapsed)

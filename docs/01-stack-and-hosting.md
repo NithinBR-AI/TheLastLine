@@ -70,5 +70,6 @@ Limit for Vercel: no single WebSocket should outlast 300 s. The full story may t
 
 ## 7. Differences to track in `product-spec.md`
 - Section 6.2: keep PostgreSQL (hosted on Neon), and replace live push with polling.
+- Section 5.2 (and 6.9): the Passenger's handoff context holds only what Elias deliberately tells her, not the Conductor's or Stationmaster's lines. Tests showed models treat a full record as her memory. The app still records everything. See `story/passenger-prompt.md`, Handoff context.
 - Section 6.4: add transition options C and D before A and B.
 - Section 12: close OI-11 with the hosting table above once S0 passes.

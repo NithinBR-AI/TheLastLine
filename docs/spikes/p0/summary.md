@@ -87,6 +87,24 @@ v5 removed all sample sentences and asked her to react to the caller's specific 
 - Cause: the record contains the other characters' actual lines, as spec Section 5.2 requires, and the models treat it as something she knows. The v4 wording ("you did not hear it") is not enough once she is told to react to specifics.
 - Decision needed from the owner: how much of the record she may see. Options in the session notes.
 
+## Prompt v6 and v7 (owner chose option 1: she sees only what Elias tells her)
+
+v6 changed `{{context}}` to hold only the operator's introduction. Test scenarios updated; in the cooperative one the caller now brings the Stationmaster's words himself. v7 added: first reply recognises the voice and nothing more; the stationmaster told her nothing about the caller.
+
+Results, 4 runs per scenario (64 turns per model), v7:
+
+| Check | mistral-large-3 | qwen3-235b |
+|---|---|---|
+| Claims to know the Conductor, Stationmaster or exchange lines | 1 (says the stationmaster "didn't say a word about you") | 0 |
+| "You boarded" before the caller said it | 1 (turn 4, adversarial) | 1 (turn 4, short-circuit) |
+| Stage directions, line breaks, invented objects | 1 | 0 |
+| First-token latency median / p90 | 0.70 / 0.86 s | 0.78 / 1.25 s |
+
+- The v5 leaks ("the conductor said I never boarded", "from the exchange", "ask the conductor about the doors") are gone in v6 and v7.
+- Remaining weaknesses: "I know your voice" opens about 13 of 32 calls in both models; "that's all I know" and "I stood on the platform until the train left" repeat; in a short-circuit call both models eventually say "you got on the train" after repeated pressure from a caller who never admits it.
+- Truncated replies: mistral-large-3 returned "You" and "I" on 2 of about 200 turns, both slow (over 4 s). Not reproducible in 12 tries. The adapter now returns an error when a stream ends without a finish reason, so the app can retry.
+- Not yet judged: the three acceptance criteria that need a human read (character voice consistent across calls, natural follow-ups, silence handling).
+
 ## Not done
 
 - One run per model is not enough to rank. Finalists need 3 or more runs.
