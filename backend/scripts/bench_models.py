@@ -4,7 +4,7 @@ Run from the backend/ folder:
     python scripts/bench_models.py --runs 1
     python scripts/bench_models.py --models openai.gpt-oss-120b qwen.qwen3-next-80b-a3b-instruct --runs 3
 
-Writes docs/spikes/p0/<timestamp>/results.json and transcripts.md.
+Writes backend/runs/p0/<timestamp>/results.json and transcripts.md (gitignored).
 Models run in parallel threads, so latency numbers include some shared-network noise.
 """
 from __future__ import annotations
@@ -134,7 +134,7 @@ def main() -> None:
         nested = list(ex.map(job, [(m, a.runs) for m in a.models]))
     results = [r for sub in nested for r in sub]
 
-    out = ROOT / "docs" / "spikes" / "p0" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = BACKEND / "runs" / "p0" / datetime.now().strftime("%Y%m%d-%H%M%S")
     out.mkdir(parents=True, exist_ok=True)
     summary = summarise(results)
     (out / "results.json").write_text(json.dumps({"summary": summary, "results": results}, indent=2), encoding="utf-8")

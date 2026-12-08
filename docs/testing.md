@@ -25,7 +25,7 @@ Live tests are skipped unless `RUN_LIVE=1`. They are not run in CI.
 
 ## How live tests decide
 
-The model is non-deterministic, so live tests check **rates** over several runs, not single replies. Limits come from the P0 results (`docs/spikes/p0/summary.md`):
+The model is non-deterministic, so live tests check **rates** over several runs, not single replies. Limits come from the P0 benchmark runs:
 
 | Rule | Limit | P0 result (v8) |
 |---|---|---|
@@ -44,7 +44,7 @@ Over five full runs of the live suite, four passed cleanly and one had two failu
 
 The checkers (`tests/narrative_checks.py`) are keyword and pattern checks. They catch known failure modes. They cannot judge whether a reply sounds right. That needs a human read of the transcripts.
 
-## Coverage of spec Section 11
+## Coverage of the planned test categories (functional, state, narrative, voice, demo)
 
 | Spec item | Status |
 |---|---|
@@ -53,7 +53,7 @@ The checkers (`tests/narrative_checks.py`) are keyword and pattern checks. They 
 | 11.3 Narrative, Passenger | Done in `test_passenger_live.py`: no overheard claims, differs across scenarios, sequence skipped (short-circuit), admission gets a response, ending not forced (no closing-speech check yet) |
 | 11.3 Narrative, Elias, Conductor, Stationmaster | Waiting for their prompts |
 | 11.4 Voice | Manual: spike S2 (voices), S5 (latency). First-token latency is already measured by `bench_models.py` |
-| 11.5 Demo | Manual checklist in `docs/demo-script.md` when written |
+| 11.5 Demo | Manual checklist, written with the demo script |
 | Security (Twilio signature validation, cost and abuse limits) | Waiting for `security/`. Planned: `test_signature.py`, `test_limits.py` |
 
 ## Adding tests

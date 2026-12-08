@@ -33,8 +33,8 @@ Thumbs.db
 *.swp
 .qodo/
 
-# Spike run output (regenerable). Keep only summary.md and curated examples.
-docs/spikes/p0/*/
+# Benchmark run output (regenerable)
+backend/runs/
 
 # Test artifacts
 .coverage

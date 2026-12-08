@@ -5,7 +5,7 @@ Needs MANTLE_BASE_URL and MANTLE_API_KEY in backend/.env. Costs a few hundred
 model calls and takes a few minutes. Not run by default or in CI.
 
 The model is non-deterministic, so rules are checked as rates over several
-runs, with limits set from the P0 results (docs/spikes/p0/summary.md).
+runs, with limits set from the P0 benchmark results.
 """
 from __future__ import annotations
 

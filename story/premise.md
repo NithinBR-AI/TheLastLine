@@ -1,6 +1,6 @@
 # Premise (Step 0.1)
 
-Status: **Draft for owner review.** Answers 1 to 4 are creative proposals. Answers 5 to 10 follow from the knowledge rules in `docs/product-spec.md` Section 4.2. Nothing here is frozen until the owner signs off.
+Status: **Draft for owner review.** Answers 1 to 4 are creative proposals. Answers 5 to 10 follow from the knowledge rules in Section 4.2 of the planning spec (kept outside this repo). Nothing here is frozen until the owner signs off.
 
 ## Confirmed from the spec
 

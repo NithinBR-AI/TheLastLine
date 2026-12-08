@@ -15,7 +15,7 @@ Phase 0 (decisions and prompt validation). No call flow is built yet.
 |---|---|
 | Story premise | Draft, working baseline (`story/premise.md`) |
 | Passenger prompt | v8, tested in text on the chosen model (`story/passenger-prompt.md`) |
-| Passenger model | `mistral.mistral-large-3-675b-instruct` on AWS Mantle (`docs/spikes/p0/summary.md`) |
+| Passenger model | `mistral.mistral-large-3-675b-instruct` on AWS Mantle, chosen from 18 models screened in text for first-token latency and rule-following |
 | Elias, Conductor, Stationmaster prompts | Not written |
 | Voices, Twilio setup, hosting | Not started (spikes S0 to S5) |
 
@@ -31,12 +31,7 @@ backend/
   scripts/bench_models.py   Plays the test scenarios against models (spike P0)
   tests/               pytest
 docs/
-  product-spec.md      Master product, story and implementation spec
-  00-platform-findings.md   What Twilio Conversation Relay can do, verified or not
-  01-stack-and-hosting.md   Stack, hosting, spikes and plan; lists deviations from the spec
-  testing.md           Test layers, live-test limits, coverage of spec Section 11
-  spikes/p0/summary.md      Model screening and Passenger prompt results
-  demo-script.md       Placeholder
+  testing.md           Test layers, live-test limits, what is covered and what is waiting
 story/
   premise.md           Premise and decisions
   passenger-prompt.md  Passenger prompt, version history and handoff rules
@@ -81,9 +76,9 @@ python scripts/bench_models.py --runs 3 --models mistral.mistral-large-3-675b-in
 
 See `docs/testing.md` for what each test layer covers. The offline tests also run in GitHub Actions (`.github/workflows/tests.yml`).
 
-The benchmark reads `story/passenger-prompt.md` and `story/test-transcripts/`, then writes results to `docs/spikes/p0/<timestamp>/`. That output is gitignored; only `docs/spikes/p0/summary.md` is tracked.
+The benchmark reads `story/passenger-prompt.md` and `story/test-transcripts/`, then writes results to `backend/runs/p0/<timestamp>/`. That output is gitignored.
 
-Real calls need a public `wss://` host. See `docs/01-stack-and-hosting.md`.
+Real calls need a public `wss://` host. Hosting is still being evaluated (Vercel first, Lightsail as fallback).
 
 ## License
 

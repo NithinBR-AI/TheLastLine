@@ -13,4 +13,4 @@ Still to write, created when each is ready:
 - `approved-dialogue.md`: lines worth keeping, chosen from test output.
 - Prompts for Elias, the Conductor and the Stationmaster.
 
-Raw benchmark output is not stored here. See `docs/spikes/p0/summary.md` for results.
+Raw benchmark output is not stored in git. `backend/scripts/bench_models.py` regenerates it under `backend/runs/`.

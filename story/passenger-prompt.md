@@ -2,7 +2,7 @@
 
 Step 0.3. Versions are kept here with the reason for each change. The text between the markers is what goes to the model. Nothing else in this file is sent.
 
-Premise basis: `story/premise.md` (draft, accepted as working baseline). Acceptance criteria: `docs/product-spec.md` Section 5.5.
+Premise basis: `story/premise.md` (draft, accepted as working baseline). Acceptance criteria: Section 5.5 of the planning spec (kept outside this repo).
 
 ## v8 (current)
 

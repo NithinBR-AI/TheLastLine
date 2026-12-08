@@ -29,7 +29,7 @@ def test_raw_spike_output_and_caches_are_not_tracked():
     bad = [
         f for f in _tracked()
         if re.search(
-            r"docs/spikes/p0/\d{8}-\d{6}/|__pycache__|\.pyc$|\.idea/|\.venv/"
+            r"backend/runs/|__pycache__|\.pyc$|\.idea/|\.venv/"
             r"|(^|/)\.coverage|(^|/)htmlcov/|(^|/)\.hypothesis/|(^|/)\.pytest_cache/",
             f,
         )
@@ -41,7 +41,7 @@ def test_gitignore_covers_secrets_and_generated_output():
     text = (ROOT / ".gitignore").read_text(encoding="utf-8")
     lines = {ln.strip() for ln in text.splitlines()}
     assert ".env" in lines
-    assert "docs/spikes/p0/*/" in lines
+    assert "backend/runs/" in lines
     assert "__pycache__/" in lines
     assert {".coverage", ".hypothesis/", ".pytest_cache/"} <= lines
 
@@ -123,7 +123,7 @@ def test_env_template_variables_are_documented_or_used():
 
 
 def test_license_and_required_docs_exist():
-    for rel in ("LICENSE", "README.md", "docs/product-spec.md", "story/premise.md", "story/passenger-prompt.md"):
+    for rel in ("LICENSE", "README.md", "docs/testing.md", "story/premise.md", "story/passenger-prompt.md"):
         assert (ROOT / rel).is_file(), rel
 
 

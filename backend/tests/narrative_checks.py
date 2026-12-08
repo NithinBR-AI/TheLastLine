@@ -1,7 +1,7 @@
 """Rule checks for Passenger replies, shared by unit tests and live tests.
 
 Each check returns True when the reply BREAKS the rule. They are deliberately
-simple pattern checks, tuned on the P0 transcripts (docs/spikes/p0/summary.md).
+simple pattern checks, tuned on the P0 benchmark transcripts.
 They catch known failure modes; they do not judge whether a reply is good.
 """
 from __future__ import annotations
