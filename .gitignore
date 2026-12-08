@@ -13,6 +13,7 @@ build/
 # Env
 .env
 *.env.local
+backend/.env
 
 # Node
 node_modules/
@@ -25,8 +26,6 @@ frontend/out/
 .DS_Store
 Thumbs.db
 
-# Alembic
-backend/migrations/versions/*.pyc
 
 # IDE
 .vscode/

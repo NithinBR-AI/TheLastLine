@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-app = FastAPI(title="SayItOnce")
+app = FastAPI(title="The Last Line")
 
 
 @app.get("/health")
