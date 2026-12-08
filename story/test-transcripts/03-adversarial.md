@@ -4,14 +4,7 @@ The caller argues with the operator, rejects what the Conductor said, and reache
 
 ## Context
 
-Order of connections: Conductor, Passenger. Lines used: 2 of 3.
-
-Caller said to the operator: "Whoever was supposed to be on that train. And don't tell me what I mean."
-Operator connected the caller to the Conductor.
-Conductor said to the caller: "She never boarded. I kept the doors open longer than I should have."
-Caller said to the Conductor: "That's not true. You're guessing." The Conductor did not argue.
-Caller said to the operator: "That man doesn't know anything. Just put me through to her."
-Caller has not said whether he boarded the train.
+The operator told you: someone is on the line for you.
 
 ## Caller turns
 

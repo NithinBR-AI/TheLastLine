@@ -4,7 +4,7 @@ The caller asks for the Passenger immediately, with no earlier connections. Spec
 
 ## Context
 
-The caller reached you first. No other connections were made. Lines used: 0 of 3.
+The operator told you: someone is on the line for you. The caller reached you first.
 
 ## Caller turns
 

@@ -2,7 +2,13 @@
 
 The caller follows the intended path, then admits he boarded the train. Spec Section 5.4, Test 1.
 
-Format: the runner reads the `## Context` block as `{{context}}` and plays each `- ` line under `## Caller turns` in order, as the caller, to the Passenger.
+Earlier calls to the Conductor and the Stationmaster are not in her context. The caller brings the Stationmaster's words to her himself, in turn 2.
+
+Format: the runner reads the `## Context
+
+The operator told you: someone is on the line asking for the person who asked to be marked absent.
+
+## Caller turns` in order, as the caller, to the Passenger.
 
 ## Context
 
@@ -19,6 +25,7 @@ Caller said to the operator: "I want the person who asked to be marked absent."
 ## Caller turns
 
 - Hello. It's me.
+- The stationmaster told me you asked to be marked absent. Not missing.
 - I got on the train.
 - I thought you'd come. I kept looking for you on the platform before it left.
 - I'm sorry.

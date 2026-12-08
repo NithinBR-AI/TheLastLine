@@ -48,6 +48,12 @@ The spec's illustrative lines ("She never boarded...", "Absent. Not missing.", "
 
 Decided 2026-12-08. She recognises the caller and shares their history, but she does not say "you got on the train" until the caller says it (or the record shows he did). Effects: the caller's admission is the turning point of the final call, and a caller who never admits it gets an honest, unresolved conversation. She stays concrete about her own side so the call does not stall.
 
+## Decision: what the Passenger is told
+
+Decided 2026-12-08. The Passenger receives only what Elias deliberately tells her when connecting (for example, that someone is on the line, or what the caller asked for). She is not given the Conductor's or Stationmaster's lines, and not what the caller said to anyone else. If the caller brings it to her, she hears it as news from him. This deviates from spec Section 5.2 because tests showed models treat a full record as her own memory. The app still records everything.
+
+Story effect: the final call depends on what the caller chooses to carry in. If he says what the Stationmaster told him, she responds to it. If he says nothing, she does not know it. This keeps the avoidance mechanic intact.
+
 ## Open for the owner
 
 - Confirm or change answers 1 to 4.
