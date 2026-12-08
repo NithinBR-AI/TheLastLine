@@ -32,3 +32,6 @@ Thumbs.db
 .idea/
 *.swp
 .qodo/
+
+# Spike run output (regenerable). Keep only summary.md and curated examples.
+docs/spikes/p0/*/

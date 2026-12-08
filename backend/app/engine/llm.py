@@ -1,0 +1,79 @@
+"""Single adapter for the LLM endpoint (AWS Bedrock Mantle, OpenAI-compatible).
+
+Every model call in the project goes through this module, so the endpoint or
+model can change in one place. Reads MANTLE_BASE_URL and MANTLE_API_KEY from
+the environment. TLS verification stays on.
+"""
+from __future__ import annotations
+
+import os
+import re
+import time
+from dataclasses import dataclass
+
+from openai import OpenAI
+
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
+
+_client: OpenAI | None = None
+
+
+@dataclass(frozen=True)
+class Completion:
+    """Result of one streamed completion."""
+
+    text: str
+    first_token_s: float | None  # seconds from request to first non-empty content
+    total_s: float
+    error: str | None = None
+
+
+def _get_client() -> OpenAI:
+    global _client
+    if _client is None:
+        _client = OpenAI(
+            base_url=os.environ["MANTLE_BASE_URL"],
+            api_key=os.environ["MANTLE_API_KEY"],
+            default_headers={"openai-project": "default"},
+            timeout=60.0,
+            max_retries=0,
+        )
+    return _client
+
+
+def clean(text: str) -> str:
+    """Remove reasoning blocks and surrounding whitespace from model output."""
+    return _THINK_BLOCK.sub("", text).strip()
+
+
+def complete(
+    model: str,
+    system: str,
+    messages: list[dict[str, str]],
+    *,
+    temperature: float = 0.8,
+    max_tokens: int = 300,
+) -> Completion:
+    """Stream one chat completion and time it. Never raises; failures set `error`."""
+    start = time.perf_counter()
+    first: float | None = None
+    parts: list[str] = []
+    try:
+        stream = _get_client().chat.completions.create(
+            model=model,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            stream=True,
+            messages=[{"role": "system", "content": system}, *messages],
+        )
+        for chunk in stream:
+            if not chunk.choices:
+                continue
+            piece = chunk.choices[0].delta.content
+            if piece:
+                if first is None and piece.strip():
+                    first = time.perf_counter() - start
+                parts.append(piece)
+    except Exception as exc:  # noqa: BLE001 - adapter boundary, report as data
+        return Completion("", first, time.perf_counter() - start, f"{type(exc).__name__}: {str(exc)[:160]}")
+    return Completion(clean("".join(parts)), first, time.perf_counter() - start)
