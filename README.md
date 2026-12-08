@@ -34,6 +34,7 @@ docs/
   product-spec.md      Master product, story and implementation spec
   00-platform-findings.md   What Twilio Conversation Relay can do, verified or not
   01-stack-and-hosting.md   Stack, hosting, spikes and plan; lists deviations from the spec
+  testing.md           Test layers, live-test limits, coverage of spec Section 11
   spikes/p0/summary.md      Model screening and Passenger prompt results
   demo-script.md       Placeholder
 story/
@@ -72,10 +73,13 @@ Fill in `.env`. Text-only work (prompts, tests) needs only `MANTLE_BASE_URL` and
 Run from `backend/`.
 
 ```bash
-python -m pytest -q                                   # tests
+python -m pytest -q                                   # offline tests, no model needed
+RUN_LIVE=1 python -m pytest -q -m live                # Passenger behaviour on the real model
 uvicorn app.main:app --reload                         # local API at /health
 python scripts/bench_models.py --runs 3 --models mistral.mistral-large-3-675b-instruct
 ```
+
+See `docs/testing.md` for what each test layer covers. The offline tests also run in GitHub Actions (`.github/workflows/tests.yml`).
 
 The benchmark reads `story/passenger-prompt.md` and `story/test-transcripts/`, then writes results to `docs/spikes/p0/<timestamp>/`. That output is gitignored; only `docs/spikes/p0/summary.md` is tracked.
 
