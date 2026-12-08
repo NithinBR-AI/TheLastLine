@@ -1,11 +1,16 @@
 # Story
 
-Working material for the characters and prompts. Nothing here is final until the Passenger prompt passes the three test transcripts (`docs/product-spec.md` Section 5).
+Working material for the characters and prompts.
 
-Planned files, created as each is written:
+| File | State |
+|---|---|
+| `premise.md` | Draft, accepted as the working baseline. Holds the answers to the open narrative questions and the decisions made so far. |
+| `passenger-prompt.md` | v8. The text between its markers is what the model receives. Includes the version history and the handoff rules. |
+| `test-transcripts/` | The three scenarios the Passenger prompt is tested against (cooperative, short-circuit, adversarial). |
 
-- `premise.md`: the frozen story premise and the answers to the open narrative questions (spec Section 4.5).
+Still to write, created when each is ready:
 - `character-bibles.md`: Elias, the Conductor, the Stationmaster, the Passenger.
-- `passenger-prompt.md`: Passenger prompt versions and the reason for each change.
-- `test-transcripts/`: cooperative, short-circuit and adversarial transcripts, with accepted and rejected outputs.
-- `approved-dialogue.md`: lines worth keeping.
+- `approved-dialogue.md`: lines worth keeping, chosen from test output.
+- Prompts for Elias, the Conductor and the Stationmaster.
+
+Raw benchmark output is not stored here. See `docs/spikes/p0/summary.md` for results.
