@@ -78,7 +78,15 @@ See `docs/testing.md` for what each test layer covers. The offline tests also ru
 
 The benchmark reads `story/passenger-prompt.md` and `story/test-transcripts/`, then writes results to `backend/runs/p0/<timestamp>/`. That output is gitignored.
 
-Real calls need a public `wss://` host. Hosting is still being evaluated (Vercel first, Lightsail as fallback).
+## Deploy (Vercel)
+
+Real calls need a public `wss://` host. The backend deploys to Vercel as one Python function (`backend/vercel.json`, Python 3.12).
+
+1. In Vercel, import this repository as a new project and set **Root Directory** to `backend`.
+2. Add environment variables in the project settings. For the S0 spike only `ENABLE_DIAGNOSTICS=true` is needed; turn it off afterwards.
+3. Deploy, then check it from `backend/`: `python scripts/s0_probe.py https://<project>.vercel.app`
+
+On the Hobby plan a function, and so a WebSocket, is closed after 300 seconds.
 
 ## License
 
