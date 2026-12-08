@@ -46,6 +46,15 @@ def clean(text: str) -> str:
     return _THINK_BLOCK.sub("", text).strip()
 
 
+def speakable(text: str) -> str:
+    """Make model text safe to read aloud: drop asterisks and collapse line breaks.
+
+    P0 showed occasional `*emphasis*` and stray line breaks, which a speech
+    engine would read out or pause on.
+    """
+    return " ".join(text.replace("*", "").split())
+
+
 def complete(
     model: str,
     system: str,

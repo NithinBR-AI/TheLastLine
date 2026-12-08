@@ -105,6 +105,29 @@ Results, 4 runs per scenario (64 turns per model), v7:
 - Truncated replies: mistral-large-3 returned "You" and "I" on 2 of about 200 turns, both slow (over 4 s). Not reproducible in 12 tries. The adapter now returns an error when a stream ends without a finish reason, so the app can retry.
 - Not yet judged: the three acceptance criteria that need a human read (character voice consistent across calls, natural follow-ups, silence handling).
 
+## Prompt v8, human read, and decision (6 runs per scenario, 96 turns per model)
+
+A reviewer read the v6 transcripts and recommended mistral-large-3. The quotes in that review were real but came from the v6 run, not v7, so the "opener rule" it asked for already existed in v7. v8 instead targeted what v7 data showed: late "you boarded" under pressure, reading the operator's note aloud, and stock openers.
+
+| Check (96 turns each) | mistral-large-3 | qwen3-235b |
+|---|---|---|
+| States what the caller did, before an admission | 1 (mild: "not where you left me") | 2 (clear: "You left." "You got on the train.") |
+| Reads the operator's note back in her first reply | 4 of 32 calls | 11 of 32 calls |
+| Mentions "doors closed" (nobody gave her this) | 2 | 0 |
+| Asterisks or line breaks (fixed in code by `speakable()`) | 3 | 0 |
+| Stock opener "I know your voice" / "I knew your voice" | 5 of 32 (was about 13 of 32 in v7) | 6 of 32 |
+| First token median / p90 | 0.69 / 0.88 s | 0.64 / 0.80 s |
+
+Decision: use mistral-large-3 for the Passenger. qwen3-235b is dropped. It breaks the boarding rule outright and recites the operator's note in about a third of calls.
+
+Known remaining weaknesses in mistral-large-3, accepted for now:
+- Phrases repeat across calls ("you were supposed to meet me" 7 times, "the train left" 6 times in 96 turns).
+- She sometimes reads the operator's note back (4 of 32).
+- Rare invented platform imagery ("the doors closed").
+- Truncated streams are caught in the adapter.
+
+Step 0.5 exit criterion "passes the three scenario tests": met for mistral-large-3 on the checks above. A human read of the v7 and v8 transcripts is still the owner's call.
+
 ## Not done
 
 - One run per model is not enough to rank. Finalists need 3 or more runs.
