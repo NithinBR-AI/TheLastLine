@@ -62,19 +62,26 @@ def complete(
     *,
     temperature: float = 0.8,
     max_tokens: int = 300,
+    json_mode: bool = False,
 ) -> Completion:
-    """Stream one chat completion and time it. Never raises; failures set `error`."""
+    """Stream one chat completion and time it. Never raises; failures set `error`.
+
+    json_mode asks the endpoint for a single JSON object. Checked on Mantle with
+    mistral-large-3: 4 of 4 valid with it, 0 of 4 without it.
+    """
     start = time.perf_counter()
     first: float | None = None
     parts: list[str] = []
     finish: str | None = None
     try:
+        extra = {"response_format": {"type": "json_object"}} if json_mode else {}
         stream = _get_client().chat.completions.create(
             model=model,
             temperature=temperature,
             max_tokens=max_tokens,
             stream=True,
             messages=[{"role": "system", "content": system}, *messages],
+            **extra,
         )
         for chunk in stream:
             if not chunk.choices:

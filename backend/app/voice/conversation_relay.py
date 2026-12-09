@@ -1,0 +1,165 @@
+"""One Conversation Relay session: caller speech in, character speech out.
+
+Transport-free so it can be tested without Twilio. The WebSocket route passes in:
+- send:          deliver one JSON message to Conversation Relay
+- respond:       (customParameters, history) -> what to say, and an optional handoff
+- greeting:      (customParameters) -> the words Conversation Relay speaks as the session opens
+- on_time_limit: (customParameters) -> the handoff to send when the session runs out of time
+Message formats: https://www.twilio.com/docs/voice/conversationrelay/websocket-messages
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import time
+from collections.abc import Awaitable, Callable
+from typing import Protocol
+
+logger = logging.getLogger(__name__)
+
+Send = Callable[[dict], Awaitable[None]]
+
+
+class TurnLike(Protocol):
+    say: str | None
+    handoff: dict | None
+
+
+Respond = Callable[[dict[str, str], list[dict[str, str]]], Awaitable[TurnLike]]
+
+SECONDS_PER_CHAR = 0.07  # rough speaking pace, to let a last line play before ending the session
+MAX_SPEECH_WAIT = 6.0
+
+
+def speech_seconds(text: str) -> float:
+    return min(MAX_SPEECH_WAIT, 1.0 + SECONDS_PER_CHAR * len(text))
+
+
+class RelaySession:
+    def __init__(
+        self,
+        *,
+        send: Send,
+        respond: Respond,
+        greeting: Callable[[dict[str, str]], str],
+        on_time_limit: Callable[[dict[str, str]], dict],
+        fallback_line: str,
+        closing_line: str,
+        clock: Callable[[], float] = time.monotonic,
+        pause: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    ) -> None:
+        self._send = send
+        self._respond = respond
+        self._greeting = greeting
+        self._on_time_limit = on_time_limit
+        self._fallback = fallback_line
+        self._closing = closing_line
+        self._clock = clock
+        self._pause = pause
+        self.started = clock()
+        self.history: list[dict[str, str]] = []
+        self.call_sid: str | None = None
+        self.custom: dict[str, str] = {}
+        self.ended = False
+        self._generation = 0
+        self._task: asyncio.Task | None = None
+
+    # --- incoming messages -------------------------------------------------
+
+    async def handle(self, msg: dict) -> None:
+        kind = msg.get("type")
+        if kind == "setup":
+            self.call_sid = msg.get("callSid")
+            self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
+            # Conversation Relay speaks the greeting itself (welcomeGreeting); record it as said.
+            if msg.get("connectionType") != "reconnect":
+                greeting = self._greeting(self.custom)
+                self.history = [{"role": "assistant", "content": greeting}] if greeting else []
+        elif kind == "prompt":
+            if msg.get("last", True) and (msg.get("voicePrompt") or "").strip() and not self.ended:
+                self._start_reply(msg["voicePrompt"].strip())
+        elif kind == "interrupt":
+            self._on_interrupt(msg.get("utteranceUntilInterrupt") or "")
+        elif kind == "error":
+            logger.warning("relay error call=%s: %s", self.call_sid, msg.get("description"))
+
+    def _start_reply(self, caller_text: str) -> None:
+        """Answer the caller. A newer prompt supersedes any reply still being generated."""
+        logger.info(
+            "caller turn call=%s character=%s turn=%d chars=%d",
+            self.call_sid, self.custom.get("character"),
+            sum(1 for m in self.history if m["role"] == "user") + 1, len(caller_text),
+        )
+        self.history.append({"role": "user", "content": caller_text})
+        self._generation += 1
+        if self._task and not self._task.done():
+            self._task.cancel()
+        self._task = asyncio.create_task(self._answer(self._generation))
+
+    async def _answer(self, generation: int) -> None:
+        try:
+            turn = await self._respond(dict(self.custom), list(self.history))
+            say, handoff = turn.say, turn.handoff
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - one bad turn must not end the call
+            logger.exception("respond failed call=%s", self.call_sid)
+            say, handoff = None, None
+        if generation != self._generation or self.ended:
+            logger.info("reply dropped call=%s (caller spoke again, or the session ended)", self.call_sid)
+            return  # the caller spoke again, or the session closed, while we waited
+        say = say or (None if handoff else self._fallback)
+        if handoff:
+            await self._finish(say, handoff)
+            return
+        self.history.append({"role": "assistant", "content": say})
+        await self._send({"type": "text", "token": say, "last": True})
+
+    def _on_interrupt(self, heard: str) -> None:
+        """Keep only what the caller actually heard of the last reply."""
+        for msg in reversed(self.history):
+            if msg["role"] == "assistant":
+                msg["content"] = heard.strip()
+                break
+        self.history = [m for m in self.history if m["content"]]
+
+    # --- ending ------------------------------------------------------------
+
+    async def _finish(self, last_line: str | None, handoff: dict) -> None:
+        """Say a last line the caller cannot talk over, let it play, then end with a handoff."""
+        if self.ended:
+            return
+        self.ended = True
+        if last_line:
+            self.history.append({"role": "assistant", "content": last_line})
+            await self._send({"type": "text", "token": last_line, "last": True, "interruptible": False})
+            # Unverified whether `end` waits for queued speech; give the line time to play.
+            await self._pause(speech_seconds(last_line))
+        logger.info(
+            "session end call=%s character=%s after %.1fs reason=%s next=%s",
+            self.call_sid, self.custom.get("character"), self.elapsed(), handoff.get("reason"), handoff.get("next"),
+        )
+        await self._send({"type": "end", "handoffData": json.dumps(handoff)})
+
+    def elapsed(self) -> float:
+        return self._clock() - self.started
+
+    async def end_for_time(self) -> None:
+        """Close before the host's socket limit."""
+        if self.ended:
+            return
+        self.cancel()
+        await self._finish(self._closing, self._on_time_limit(dict(self.custom)))
+
+    def cancel(self) -> None:
+        if self._task and not self._task.done():
+            self._task.cancel()
+
+    async def wait_idle(self) -> None:
+        """For tests: wait for any reply in progress."""
+        if self._task:
+            try:
+                await self._task
+            except asyncio.CancelledError:
+                pass

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Last Line</title>
+  <meta name="description" content="A story you play by phone. The exchange closes tonight.">
+  <link rel="stylesheet" href="/static/call.css">
+</head>
+<body>
+  <main id="board" class="exchange state-idle">
+    <header class="masthead">
+      <p class="plate">Central Exchange</p>
+      <h1>The Last Line</h1>
+      <p class="closing">Closes at midnight <span class="sep" aria-hidden="true">&middot;</span>
+        <span id="countdown" aria-label="Time until the exchange closes">--:--:--</span></p>
+    </header>
+
+    <!-- Left: the switchboard. Later it is driven by the live call (the visualizer). -->
+    <section class="switchboard" aria-label="Switchboard">
+      <div class="board-section">
+      <h2 class="section-title">Outside lines</h2>
+      <div class="lines">
+        <div class="lamp" data-line="1"><span class="bulb" aria-hidden="true"></span><span class="label">Line 1</span></div>
+        <div class="lamp" data-line="2"><span class="bulb" aria-hidden="true"></span><span class="label">Line 2</span></div>
+        <div class="lamp" data-line="3"><span class="bulb" aria-hidden="true"></span><span class="label">Line 3</span></div>
+      </div>
+      </div>
+
+      <div class="board-section">
+      <h2 class="section-title">Connections</h2>
+      <div class="jacks">
+        <div class="jack" data-person="operator"><span class="socket" aria-hidden="true"></span><span class="tag">Operator</span></div>
+        <div class="jack" data-person="conductor"><span class="socket" aria-hidden="true"></span><span class="tag">Conductor</span></div>
+        <div class="jack" data-person="stationmaster"><span class="socket" aria-hidden="true"></span><span class="tag">Stationmaster</span></div>
+        <div class="jack unmarked" data-person="unmarked" aria-label="Unmarked line">
+          <span class="socket" aria-hidden="true"></span><span class="tag" aria-hidden="true">&nbsp;</span>
+        </div>
+      </div>
+      </div>
+
+      <!-- Mood only. Delete this block to remove the departure board. -->
+      <div class="board-section departures" aria-label="Departures">
+        <p class="departures-title">Departures</p>
+        <div class="flaps" role="text" aria-label="22:47, Northbound, Platform 2, departed">
+          <span class="flap">22:47</span>
+          <span class="flap wide">NORTHBOUND</span>
+          <span class="flap">PLAT 2</span>
+          <span class="flap status">DEPARTED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: the call. -->
+    <section class="desk" aria-label="Call">
+      <div class="prologue">
+        <p class="line" style="--i: 0">You left without a word.</p>
+        <p class="line" style="--i: 1">Now the exchange is closing.</p>
+        <p class="line" style="--i: 2">Three lines left, and the people who remember that day are still on the line.</p>
+        <p class="line last" style="--i: 3">So is she.</p>
+      </div>
+
+      <p class="duty">Operator on duty: <strong>Elias</strong></p>
+
+      <form id="call-form" autocomplete="off" novalidate>
+        <label for="code">Exchange code</label>
+        <input id="code" name="code" type="password" required maxlength="128">
+        <div class="buttons">
+          <button id="call" type="submit">Lift the receiver</button>
+          <button id="hangup" type="button" disabled>Hang up</button>
+        </div>
+      </form>
+
+      <p id="status" class="ticket" role="status" aria-live="polite">The line is quiet.</p>
+
+      <div class="howto">
+        <h2 class="section-title">How it works</h2>
+        <ol>
+          <li>Tell the operator who you are trying to reach.</li>
+          <li>You have three lines.</li>
+          <li>She only knows what you tell her.</li>
+        </ol>
+        <p class="hint">Use headphones and allow the microphone when your browser asks.</p>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <p>Runs on Twilio Voice and Conversation Relay
+        <span class="sep" aria-hidden="true">&middot;</span>
+        <a href="https://github.com/NithinBR-AI/TheLastLine">Source on GitHub</a></p>
+    </footer>
+  </main>
+
+  <!-- Twilio Voice JavaScript SDK 2.19.1 (Apache-2.0), the file published in the npm package
+       @twilio/voice-sdk, served by jsDelivr and pinned with an integrity hash. -->
+  <script src="https://cdn.jsdelivr.net/npm/@twilio/voice-sdk@2.19.1/dist/twilio.min.js"
+          integrity="sha384-tLJGju79ssnYo3T4aW0kf9wM4NspUp3ITOtupV6W/bBGf6sA38I8gqxqwvWjQCSr"
+          crossorigin="anonymous"></script>
+  <script src="/static/call.js"></script>
+</body>
+</html>

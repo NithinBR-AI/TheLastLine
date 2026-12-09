@@ -37,6 +37,14 @@ def test_raw_spike_output_and_caches_are_not_tracked():
     assert bad == []
 
 
+def test_practice_line_is_never_committed_or_deployed():
+    assert not [f for f in _tracked() if f.startswith("backend/practice/")]
+    gitignore = {ln.strip() for ln in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()}
+    assert "backend/practice/" in gitignore
+    vercelignore = {ln.strip() for ln in (BACKEND / ".vercelignore").read_text(encoding="utf-8").splitlines()}
+    assert "practice/" in vercelignore
+
+
 def test_gitignore_covers_secrets_and_generated_output():
     text = (ROOT / ".gitignore").read_text(encoding="utf-8")
     lines = {ln.strip() for ln in text.splitlines()}
@@ -90,12 +98,27 @@ def test_secret_scanner_ignores_template_placeholders():
     assert not any(rx.search(template) for rx in SECRET_PATTERNS.values())
 
 
-def test_env_template_has_no_real_values_for_secrets():
+SECRET_NAMES = ("MANTLE_API_KEY", "TWILIO_API_KEY_SECRET", "CALL_ACCESS_CODE", "MANTLE_BASE_URL")
+PLACEHOLDER_NAMES = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_API_KEY_SID", "TWILIO_TWIML_APP_SID")
+
+
+def _template_values() -> dict[str, str]:
     text = (BACKEND / ".env.example").read_text(encoding="utf-8")
-    for key in ("MANTLE_API_KEY", "DATABASE_URL"):
-        m = re.search(rf"^{key}=(.*)$", text, re.MULTILINE)
-        assert m and m.group(1).strip() == "", f"{key} must be empty in the template"
-    assert "xxxxxxxx" in text  # Twilio placeholders stay obviously fake
+    return dict(re.findall(r"^([A-Z][A-Z0-9_]+)=(.*)$", text, re.MULTILINE))
+
+
+def test_env_template_has_no_real_values_for_secrets():
+    values = _template_values()
+    for key in SECRET_NAMES:
+        assert values.get(key, "").strip() == "", f"{key} must be empty in the template"
+    for key in PLACEHOLDER_NAMES:
+        assert re.fullmatch(r"(AC|SK|AP)?x+", values[key]), f"{key} must stay an obvious placeholder"
+
+
+def test_env_template_safety_flags_default_off():
+    values = _template_values()
+    assert values["ALLOW_UNSIGNED_LOCAL"] == "false"
+    assert values["ENABLE_DIAGNOSTICS"] == "false"
 
 
 def _env_names_read_by_code() -> set[str]:
@@ -108,22 +131,44 @@ def _env_names_read_by_code() -> set[str]:
     return names
 
 
+# Set by the hosting platform, never by us, so not part of the template.
+PLATFORM_VARS = {"VERCEL"}
+
+
 def test_env_template_lists_every_variable_the_code_reads():
     template = (BACKEND / ".env.example").read_text(encoding="utf-8")
     declared = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", template, re.MULTILINE))
-    missing = _env_names_read_by_code() - declared
+    missing = _env_names_read_by_code() - declared - PLATFORM_VARS
     assert not missing, f"read by code but missing from .env.example: {sorted(missing)}"
 
 
-def test_env_template_variables_are_documented_or_used():
-    """No stale names (the earlier LLM_BASE_URL / LLM_API_KEY mismatch)."""
-    template = (BACKEND / ".env.example").read_text(encoding="utf-8")
-    assert "LLM_BASE_URL" not in template and "LLM_API_KEY" not in template
-    assert "MANTLE_BASE_URL" in template and "MANTLE_API_KEY" in template
+def test_env_template_lists_only_variables_the_code_reads():
+    """Keep the template to what is needed (owner request); stale names fail here."""
+    declared = set(_template_values())
+    unused = declared - _env_names_read_by_code()
+    assert not unused, f"in .env.example but not read by the code: {sorted(unused)}"
+
+
+@pytest.mark.parametrize("name", [".env.example", ".env"])
+def test_env_files_declare_each_name_once(name):
+    path = BACKEND / name
+    if not path.exists():
+        pytest.skip(f"no {name}")
+    names = re.findall(r"^([A-Z][A-Z0-9_]+)=", path.read_text(encoding="utf-8"), re.MULTILINE)
+    dupes = sorted({n for n in names if names.count(n) > 1})
+    assert not dupes, f"{name} declares these more than once: {dupes}"
+
+
+def test_local_env_matches_the_template_names_when_present():
+    local = BACKEND / ".env"
+    if not local.exists():
+        pytest.skip("no local .env")
+    names = set(re.findall(r"^([A-Z][A-Z0-9_]+)=", local.read_text(encoding="utf-8"), re.MULTILINE))
+    assert names == set(_template_values()), "backend/.env and .env.example should list the same names"
 
 
 def test_license_and_required_docs_exist():
-    for rel in ("LICENSE", "README.md", "docs/testing.md", "story/premise.md", "story/passenger-prompt.md"):
+    for rel in ("LICENSE", "README.md", "docs/testing.md", "story/premise.md", "backend/app/characters/prompts/passenger.md"):
         assert (ROOT / rel).is_file(), rel
 
 

@@ -19,7 +19,12 @@ _INVENTED = re.compile(
     r"\b(tea|gloves?|coat|rain|sky|clock|bench|snow|tickets?|suitcase|bag|coffee|umbrella|lamp)\b", re.I
 )
 # Things only other characters or the application know. She must not claim them.
-_OTHER_CALLS = re.compile(r"conductor|exchange|he told me|they told me", re.I)
+# "They told me someone was on the line" is the operator's own note, which she is allowed to repeat.
+_OTHER_CALLS = re.compile(
+    r"conductor|exchange"
+    r"|\b(?:he|they)\s+told\s+me\b(?!\s+(?:that\s+)?(?:someone|somebody|there\s+was\s+someone)\s+(?:is|was)\s+on\s+the\s+line)",
+    re.I,
+)
 # Platform imagery nobody gave her. Matches the Conductor's "doors" line by coincidence;
 # P0 saw it in about 2% of turns, so it is checked as a rate, not as a hard rule.
 _DOORS = re.compile(r"\bdoors?\b", re.I)

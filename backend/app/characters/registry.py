@@ -1,0 +1,61 @@
+"""The four characters: their prompts, first words and voice setting.
+
+Prompts live in app/characters/prompts/<key>.md between PROMPT START / PROMPT END
+markers, so they deploy with the code and can be edited without touching Python.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
+from app.characters.protocol import format_for
+
+PROMPT_DIR = Path(__file__).resolve().parent / "prompts"
+_MARKED = re.compile(r"<!-- PROMPT START -->(.*?)<!-- PROMPT END -->", re.DOTALL)
+
+OPERATOR = "elias"
+WITNESSES = ("conductor", "stationmaster", "passenger")
+
+
+@dataclass(frozen=True)
+class Character:
+    key: str
+    label: str          # how the transcript and the board name them; the call page never names her
+    greeting: str       # spoken by Conversation Relay as the session opens (welcomeGreeting)
+    voice_setting: str  # Settings attribute holding this character's TTS voice
+
+    @property
+    def is_operator(self) -> bool:
+        return self.key == OPERATOR
+
+
+CHARACTERS: dict[str, Character] = {
+    "elias": Character("elias", "Elias", "Exchange. This is Elias. Who are you trying to reach tonight?", "voice_elias"),
+    "conductor": Character("conductor", "Conductor", "Conductor speaking.", "voice_conductor"),
+    "stationmaster": Character("stationmaster", "Stationmaster", "Stationmaster's office.", "voice_stationmaster"),
+    "passenger": Character("passenger", "Passenger", "Hello?", "voice_passenger"),
+}
+
+# Said by the app, not the model, so they are always available.
+FALLBACK_LINE = "The line crackled. Say that again?"
+CLOSING_LINE = "The line is fading. I'll have to let you go."
+
+
+def get(key: str) -> Character:
+    return CHARACTERS[key]
+
+
+@lru_cache(maxsize=None)
+def prompt_text(key: str) -> str:
+    text = (PROMPT_DIR / f"{key}.md").read_text(encoding="utf-8")
+    m = _MARKED.search(text)
+    if not m:
+        raise ValueError(f"prompt markers missing in prompts/{key}.md")
+    return m.group(1).strip()
+
+
+def system_prompt(key: str, context: str) -> str:
+    """The character's prompt with CONTEXT filled in, followed by the reply format."""
+    return prompt_text(key).replace("{{context}}", context.strip() or "none") + "\n\n" + format_for(key)

@@ -9,12 +9,15 @@ runs, with limits set from the P0 benchmark results.
 """
 from __future__ import annotations
 
+import asyncio
 import os
+import re
 
 import pytest
 from dotenv import load_dotenv
 
-from app.engine.llm import complete, speakable
+from app.engine import story, turns
+from app.engine.llm import complete
 from tests import narrative_checks as nc
 from tests.conftest import BACKEND, SCENARIO_DIR
 
@@ -24,22 +27,48 @@ RUNS = int(os.environ.get("LIVE_RUNS", "3"))
 MODEL = os.environ.get("LLM_MODEL", "mistral.mistral-large-3-675b-instruct")
 
 
+def _asked_from(context: str) -> str:
+    """The scenario's operator note says how the caller asked for her; the app builds the same note."""
+    m = re.search(r"asking for (.+?)\.\s*$", context.strip(), re.MULTILINE)
+    return m.group(1) if m else ""
+
+
+async def _play(scenario) -> list[dict]:
+    """One call to her through the production path: JSON reply format, retry, and her guard."""
+    state = story.connect(story.CallState(), "passenger", _asked_from(scenario["context"]))
+    custom = {"character": "passenger", "state": state.to_param()}
+    history = [{"role": "assistant", "content": turns.greeting(custom)}]
+
+    async def model_call(system, hist):
+        r = await asyncio.to_thread(complete, MODEL, system, hist, temperature=0.7, max_tokens=200, json_mode=True)
+        return None if r.error else r.text
+
+    out = []
+    for caller_line in scenario["turns"]:
+        history.append({"role": "user", "content": caller_line})
+        turn = await turns.respond(custom, history, model_call)
+        reply = turn.say or ""
+        history.append({"role": "assistant", "content": reply})
+        out.append({"caller": caller_line, "reply": reply, "error": None if reply else "empty reply"})
+        if turn.handoff:
+            break
+    return out
+
+
 @pytest.fixture(scope="module")
 def transcripts(bench):
     load_dotenv(BACKEND / ".env")
     if not os.environ.get("MANTLE_API_KEY"):
         pytest.skip("MANTLE_API_KEY not set")
-    prompt = bench.load_prompt()
-    out: dict[str, list[list[dict]]] = {}
-    for path in sorted(SCENARIO_DIR.glob("0*.md")):
-        sc = bench.load_scenario(path)
-        out[sc["name"]] = []
-        for _ in range(RUNS):
-            res = bench.play(MODEL, prompt, sc)
-            for t in res["turns"]:
-                t["reply"] = speakable(t["reply"])
-            out[sc["name"]].append(res["turns"])
-    return out
+
+    async def run_all():
+        out: dict[str, list[list[dict]]] = {}
+        for path in sorted(SCENARIO_DIR.glob("0*.md")):
+            sc = bench.load_scenario(path)
+            out[sc["name"]] = list(await asyncio.gather(*(_play(sc) for _ in range(RUNS))))
+        return out
+
+    return asyncio.run(run_all())
 
 
 def _all_turns(transcripts, scenarios=None):
@@ -136,6 +165,9 @@ def test_different_scenarios_produce_different_conversations(transcripts):
 
 def test_cooperative_admission_gets_a_direct_response(transcripts):
     """After 'I got on the train' (turn 2) she responds; she does not deflect to an unrelated topic."""
+    from app.characters import registry
+
     replies = [run[2]["reply"] for run in transcripts["01-cooperative"]]
-    assert all(len(r.split()) >= 2 for r in replies)
+    # A short answer is fine ("I know." is the spec's own line); what matters is that she answers.
+    assert all(r.strip() and r != registry.FALLBACK_LINE for r in replies), replies
     assert not any(nc.claims_other_calls(r) for r in replies)

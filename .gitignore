@@ -40,3 +40,6 @@ backend/runs/
 .coverage
 htmlcov/
 .hypothesis/
+
+# Practice line: local-only tool, never committed or deployed
+backend/practice/

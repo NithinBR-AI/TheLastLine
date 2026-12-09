@@ -1,0 +1,422 @@
+/* The exchange on its last night: walnut, brass, paper, amber lamps in the dark. */
+:root {
+  color-scheme: dark;
+  --walnut: #1a120d;
+  --walnut-light: #261b14;
+  --brass: #b8925a;
+  --brass-dim: #6e5636;
+  --paper: #efe6d2;
+  --ink: #2a241c;
+  --amber: #f2a93b;
+  --ember: #c0392b;
+  --soft: #d9cdb6;
+  --muted: #a89c86;
+}
+
+* { box-sizing: border-box; }
+
+html { background: #070504; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: radial-gradient(ellipse at 50% 30%, #2e2117 0%, #120c08 55%, #050302 100%);
+  color: var(--paper);
+  font: 17px/1.55 Georgia, "Times New Roman", serif;
+  overflow-x: hidden;
+}
+
+/* Vignette and film grain over everything, never blocking clicks. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+body::before { background: radial-gradient(ellipse at center, transparent 50%, rgba(0, 0, 0, 0.75) 100%); }
+body::after {
+  opacity: 0.07;
+  background-image:
+    repeating-radial-gradient(circle at 17% 32%, #fff 0 1px, transparent 1px 3px),
+    repeating-radial-gradient(circle at 73% 61%, #fff 0 1px, transparent 1px 4px);
+  animation: grain 0.9s steps(3) infinite;
+}
+
+/* --- layout: one column on phones, switchboard beside the desk on wide screens --- */
+
+.exchange {
+  width: min(68rem, 100%);
+  display: grid;
+  gap: 1.5rem;
+  grid-template-columns: 1fr;
+  grid-template-areas: "masthead" "desk" "switchboard" "colophon";
+  padding: 2.25rem 1.9rem 1.5rem;
+  background: linear-gradient(180deg, #2a1e16 0%, var(--walnut-light) 40%, #1e150f 100%);
+  border: 2px solid var(--brass-dim);
+  border-radius: 6px;
+  box-shadow:
+    inset 0 0 0 6px var(--walnut),
+    inset 0 0 80px rgba(0, 0, 0, 0.55),
+    0 30px 80px rgba(0, 0, 0, 0.8);
+  animation: power-on 1.6s ease-out both;
+}
+
+@media (min-width: 900px) {
+  .exchange {
+    grid-template-columns: 1.05fr 1fr;
+    grid-template-areas: "masthead masthead" "switchboard desk" "colophon colophon";
+    column-gap: 2.5rem;
+  }
+}
+
+.masthead { grid-area: masthead; text-align: center; }
+.switchboard { grid-area: switchboard; }
+.desk { grid-area: desk; }
+.colophon { grid-area: colophon; }
+
+/* --- masthead --- */
+
+.plate {
+  display: inline-block;
+  margin: 0 0 0.9rem;
+  padding: 0.2rem 0.9rem;
+  border: 1px solid var(--brass);
+  color: var(--brass);
+  font-size: 0.72rem;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-weight: normal;
+  font-size: clamp(2.2rem, 5vw, 3.2rem);
+  letter-spacing: 0.07em;
+  text-shadow: 0 0 18px rgba(242, 169, 59, 0.25);
+}
+
+.closing {
+  margin: 0.3rem 0 0;
+  color: var(--brass);
+  font-size: 0.85rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+.sep { margin: 0 0.45rem; }
+#countdown { font-family: "Courier New", Courier, monospace; letter-spacing: 0.1em; color: var(--amber); }
+.closing.near #countdown { color: #ff6b4a; animation: urgent 1s ease-in-out infinite; }
+
+.section-title {
+  margin: 0 0 0.6rem;
+  font-weight: normal;
+  font-size: 0.72rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+/* --- switchboard --- */
+
+.switchboard {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.5rem 1.4rem 1.3rem;
+  background: #0f0a07;
+  border: 1px solid var(--brass-dim);
+  border-radius: 4px;
+  box-shadow: inset 0 4px 18px rgba(0, 0, 0, 0.85);
+}
+
+/* Each section of the board: title above, content below, dashed rule between sections. */
+.board-section + .board-section { padding-top: 1.5rem; border-top: 1px dashed #3d2f20; }
+
+.lines {
+  display: flex;
+  justify-content: space-around;
+  padding: 0.5rem 0;
+}
+
+.lamp { display: grid; justify-items: center; gap: 0.45rem; }
+
+.bulb {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: #33261a;
+  border: 2px solid var(--brass-dim);
+  transition: background 0.4s, box-shadow 0.4s;
+}
+
+.lamp .label, .jack .tag {
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.jacks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+  padding: 0.75rem 0 2.5rem; /* room for the cord to hang below a plugged jack */
+}
+
+.jack { display: grid; justify-items: center; gap: 0.6rem; }
+
+.socket {
+  position: relative;
+  width: 3.2rem;
+  height: 3.2rem;
+  border-radius: 50%;
+  background: radial-gradient(circle, #000 0 32%, #2a2016 34% 52%, #8a6c40 54% 64%, #3b2d1c 66%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+/* A plug in the socket: amber cap and a cord dropping out of frame. */
+.jack.active .socket::after {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe0a3, var(--amber) 55%, #9a5f12);
+  box-shadow: 0 0 14px var(--amber);
+}
+.jack.active .socket::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 3.2rem;
+  margin-left: -2px;
+  background: linear-gradient(#6b1f17, #3a110c);
+  border-radius: 2px;
+  z-index: -1;
+}
+.jack.active .tag { color: var(--amber); text-shadow: 0 0 8px rgba(242, 169, 59, 0.6); }
+
+.jack.unmarked .tag {
+  width: 4.5rem;
+  border-bottom: 1px solid #3d2f20;
+}
+
+/* --- departure board (mood only) --- */
+
+.departures-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.flaps { display: flex; flex-wrap: nowrap; gap: 0.35rem; }
+.flap {
+  position: relative;
+  padding: 0.45rem 0.55rem;
+  white-space: nowrap;
+  background: linear-gradient(#1d1d1d 0 49%, #0c0c0c 51% 100%);
+  border-radius: 2px;
+  color: #e9e3d4;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 0 0 1px #2c2c2c;
+  animation: flip 0.6s steps(4) both;
+  animation-delay: 1.2s;
+}
+.flap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: #000;
+}
+.flap.wide { flex: 1; min-width: 7rem; }
+.flap.status { color: var(--amber); animation-delay: 1.6s; }
+
+/* --- desk --- */
+
+.prologue {
+  margin: 0 0 1.25rem;
+  text-align: center;
+  font-style: italic;
+  color: var(--soft);
+}
+.prologue .line {
+  margin: 0.35rem 0;
+  opacity: 0;
+  animation: speak 1.4s ease-out forwards;
+  animation-delay: calc(1.4s + var(--i) * 1.7s);
+}
+.prologue .last {
+  margin-top: 0.9rem;
+  font-size: 1.3rem;
+  font-style: normal;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  text-shadow: 0 0 14px rgba(242, 169, 59, 0.35);
+}
+
+.duty { text-align: center; margin: 0 0 1.1rem; color: var(--soft); }
+.state-connected .duty strong { color: var(--amber); }
+
+label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+input {
+  width: 100%;
+  padding: 0.6rem 0.7rem;
+  background: #0f0a07;
+  color: var(--paper);
+  border: 1px solid var(--brass-dim);
+  border-radius: 3px;
+  font: inherit;
+}
+
+input:focus, button:focus-visible, a:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.buttons { display: flex; gap: 0.75rem; margin-top: 1rem; }
+
+button {
+  flex: 1;
+  padding: 0.8rem 0.5rem;
+  font: inherit;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: linear-gradient(#dcbb84, var(--brass));
+  border: 1px solid #5a4529;
+  border-radius: 3px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #3c2d1a;
+  transition: transform 0.1s, box-shadow 0.1s, filter 0.2s;
+}
+button:hover:not(:disabled) { filter: brightness(1.08); }
+button:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 0 0 #3c2d1a; }
+button#hangup { background: linear-gradient(#5a4436, #3a2b22); color: var(--paper); }
+.state-connected button#hangup { background: linear-gradient(#8c3a2c, #5e2219); }
+button:disabled { opacity: 0.35; cursor: default; }
+
+.ticket {
+  margin: 1.25rem 0 0;
+  padding: 0.65rem 0.85rem;
+  min-height: 2.7rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.95rem;
+  border-radius: 2px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+  transform: rotate(-0.4deg);
+}
+
+.howto {
+  margin-top: 1.5rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid #3d2f20;
+}
+.howto ol { margin: 0; padding-left: 1.3rem; color: var(--soft); }
+.howto li { margin: 0.2rem 0; }
+.howto li::marker { color: var(--brass); }
+.hint { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
+
+/* --- colophon --- */
+
+.colophon { text-align: center; font-size: 0.8rem; color: var(--brass); letter-spacing: 0.04em; }
+.colophon p { margin: 0; }
+.colophon a { color: var(--brass); }
+.colophon a:hover { color: var(--amber); }
+
+/* --- states: idle, ringing, connected, ended --- */
+
+/* Idle: only the last line still glows, and it is failing. */
+.state-idle .lamp[data-line="3"] .bulb { animation: failing 6s infinite; }
+
+/* Ringing: the lamps chase across the board. */
+.state-ringing .bulb { animation: chase 1.2s infinite; }
+.state-ringing .lamp[data-line="2"] .bulb { animation-delay: 0.4s; }
+.state-ringing .lamp[data-line="3"] .bulb { animation-delay: 0.8s; }
+
+/* Connected: all three burn steady. */
+.state-connected .bulb {
+  background: var(--amber);
+  box-shadow: 0 0 14px var(--amber), 0 0 2px #fff3d6 inset;
+}
+
+/* A used line goes dark for the rest of the call. */
+.state-connected .lamp.spent .bulb { background: #2a1d13; box-shadow: none; }
+
+/* Ended: they cool to embers. */
+.state-ended .bulb { animation: cool 2.5s ease-out forwards; }
+
+/* --- motion --- */
+
+@keyframes power-on {
+  0% { opacity: 0; filter: brightness(0.2); }
+  40% { opacity: 1; filter: brightness(0.6); }
+  48% { filter: brightness(0.3); }
+  60% { filter: brightness(0.9); }
+  100% { opacity: 1; filter: brightness(1); }
+}
+
+@keyframes speak {
+  from { opacity: 0; transform: translateY(6px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes flip {
+  0% { transform: scaleY(0.1); filter: brightness(2); }
+  50% { transform: scaleY(0.6); }
+  100% { transform: none; filter: none; }
+}
+
+@keyframes failing {
+  0%, 18%, 22%, 60%, 64%, 100% { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  20%, 62% { background: #4a361f; box-shadow: none; }
+  80% { background: #d48f2c; box-shadow: 0 0 6px var(--amber); }
+}
+
+@keyframes chase {
+  0%, 100% { background: #33261a; box-shadow: none; }
+  30% { background: var(--amber); box-shadow: 0 0 16px var(--amber); }
+}
+
+@keyframes cool {
+  from { background: var(--amber); box-shadow: 0 0 14px var(--amber); }
+  to { background: #4a1f15; box-shadow: 0 0 4px var(--ember); }
+}
+
+@keyframes urgent {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes grain {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(-2%, 1%); }
+  66% { transform: translate(1%, -2%); }
+  100% { transform: translate(0, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .prologue .line { opacity: 1; }
+  .state-idle .lamp[data-line="3"] .bulb { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+}

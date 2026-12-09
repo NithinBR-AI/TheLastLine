@@ -14,8 +14,7 @@ APP = Path(__file__).resolve().parents[1] / "app"
 # package -> app packages it must NOT import
 FORBIDDEN = {
     "engine": {"api", "voice", "main"},
-    "persistence": {"api", "voice", "engine", "characters", "main"},
-    "security": {"api", "voice", "engine", "characters", "persistence", "main"},
+    "security": {"api", "voice", "engine", "characters", "main"},
     "characters": {"api", "voice", "main"},
     "voice": {"api", "main"},
 }
@@ -77,8 +76,44 @@ def test_no_app_module_imports_tests_or_scripts():
 
 
 def test_every_app_package_has_init():
+    """Every folder holding Python code is a package. Asset folders (app/static) hold none."""
     for d in (p for p in APP.rglob("*") if p.is_dir() and p.name != "__pycache__"):
-        assert (d / "__init__.py").exists(), f"{d.relative_to(APP)} lacks __init__.py"
+        if any(d.glob("*.py")):
+            assert (d / "__init__.py").exists(), f"{d.relative_to(APP)} lacks __init__.py"
+
+
+def test_only_main_refers_to_the_local_practice_package():
+    """backend/practice is gitignored and absent on GitHub and Vercel; nothing else may depend on it."""
+    users = {m.relative_to(APP).as_posix() for m in APP.rglob("*.py") if "practice" in top_level_imports(m)}
+    assert users <= {"main.py"}, users
+
+
+def test_app_runs_without_the_practice_package(monkeypatch):
+    """Simulates GitHub/Vercel, where backend/practice does not exist."""
+    import importlib
+    import sys
+
+    from fastapi.testclient import TestClient
+
+    import app.main as main_module
+
+    monkeypatch.setenv("ALLOW_UNSIGNED_LOCAL", "true")
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.setitem(sys.modules, "practice", None)
+    monkeypatch.setitem(sys.modules, "practice.router", None)
+    try:
+        client = TestClient(importlib.reload(main_module).app)
+        assert client.get("/health").status_code == 200
+        assert client.get("/call").status_code == 200
+        assert client.get("/practice").status_code == 404
+    finally:
+        monkeypatch.delenv("ALLOW_UNSIGNED_LOCAL", raising=False)
+        monkeypatch.undo()
+        importlib.reload(main_module)
+
+
+def test_static_folder_holds_no_python():
+    assert not list((APP / "static").rglob("*.py"))
 
 
 def test_only_the_llm_adapter_imports_the_openai_sdk():
@@ -92,8 +127,8 @@ def test_import_scanner_resolves_relative_and_absolute_imports(tmp_path):
     f.write_text(
         "from app.voice import y\n"
         "from ..api import z\n"
-        "import app.persistence.models\n"
+        "import app.security.twilio_validation\n"
         "from . import sibling\n",
         encoding="utf-8",
     )
-    assert app_packages_imported(f, root=tmp_path) == {"voice", "api", "persistence", "engine"}
+    assert app_packages_imported(f, root=tmp_path) == {"voice", "api", "security", "engine"}

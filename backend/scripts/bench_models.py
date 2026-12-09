@@ -50,10 +50,10 @@ DEFAULT_MODELS = [
 
 
 def load_prompt() -> str:
-    text = (ROOT / "story" / "passenger-prompt.md").read_text(encoding="utf-8")
+    text = (BACKEND / "app" / "characters" / "prompts" / "passenger.md").read_text(encoding="utf-8")
     m = re.search(r"<!-- PROMPT START -->(.*?)<!-- PROMPT END -->", text, re.DOTALL)
     if not m:
-        raise SystemExit("prompt markers not found in story/passenger-prompt.md")
+        raise SystemExit("prompt markers not found in app/characters/prompts/passenger.md")
     return m.group(1).strip()
 
 

@@ -1,4 +1,4 @@
-"""Guards on story/passenger-prompt.md, which the benchmark and the app both read."""
+"""Guards on app/characters/prompts/passenger.md, which the benchmark and the app both read."""
 from __future__ import annotations
 
 import re

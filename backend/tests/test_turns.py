@@ -1,0 +1,171 @@
+"""One conversation turn: the model's JSON reply turned into speech and handoffs."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from app.engine import story, turns
+from app.engine.story import CallState
+
+
+def custom(character="elias", state=None):
+    return {"character": character, "state": (state or CallState()).to_param()}
+
+
+def history(text="The person who was supposed to be on the train."):
+    return [{"role": "assistant", "content": "Exchange."}, {"role": "user", "content": text}]
+
+
+def model(reply, seen=None):
+    async def call(system, hist):
+        if seen is not None:
+            seen.append((system, hist))
+        return reply if isinstance(reply, str) or reply is None else json.dumps(reply)
+    return call
+
+
+# --- parsing ---------------------------------------------------------------
+
+@pytest.mark.parametrize("raw, say", [
+    ('{"say": "Hello.", "connect": null}', "Hello."),
+    ('```json\n{"say": "Fenced."}\n```', "Fenced."),
+    ('Sure! {"say": "Embedded."} thanks', "Embedded."),
+    ('{"say": "*quietly* Hi.\\nThere."}', "quietly Hi. There."),
+])
+def test_parse_reply_reads_json_in_common_shapes(raw, say):
+    assert turns.parse_reply(raw).say == say
+
+
+@pytest.mark.parametrize("raw", [None, "", "plain text", "[1,2]", "{broken"])
+def test_parse_reply_rejects_non_objects(raw):
+    assert turns.parse_reply(raw) is None
+
+
+def test_parse_reply_only_accepts_true_booleans():
+    r = turns.parse_reply('{"say": "x", "end_call": "yes", "hang_up": 1, "connect": 5}')
+    assert r.end_call is False and r.hang_up is False and r.connect is None
+
+
+# --- Elias -----------------------------------------------------------------
+
+async def test_elias_connects_and_uses_a_line():
+    t = await turns.respond(custom(), history(), model({"say": "First line to the conductor.", "connect": "conductor"}))
+    assert t.say == "First line to the conductor."
+    assert t.handoff["next"] == "conductor" and t.handoff["reason"] == "connect"
+    state = CallState.from_param(t.handoff["state"])
+    assert state.lines_used == 1
+    assert state.connections[0].asked == "The person who was supposed to be on the train."
+
+
+async def test_elias_talking_without_connecting_keeps_the_session():
+    t = await turns.respond(custom(), history("Someone."), model({"say": "Who are you trying to reach?", "connect": None}))
+    assert t == turns.Turn("Who are you trying to reach?")
+
+
+async def test_elias_unknown_destination_is_ignored():
+    t = await turns.respond(custom(), history(), model({"say": "Hm.", "connect": "the moon"}))
+    assert t.handoff is None and t.say == "Hm."
+
+
+async def test_elias_cannot_connect_with_no_lines_left():
+    full = CallState(lines_used=3, connections=[story.Connection("conductor", "a")] * 3)
+    t = await turns.respond(custom(state=full), history(), model({"say": "Putting you through.", "connect": "passenger"}))
+    assert t == turns.Turn(turns.NO_LINES_LINE)
+
+
+async def test_elias_ends_the_call():
+    t = await turns.respond(custom(), history("Goodbye."), model({"say": "Goodnight.", "end_call": True}))
+    assert t.say == "Goodnight." and t.handoff["next"] is None and t.handoff["reason"] == "caller_done"
+
+
+async def test_elias_prompt_has_context_and_reply_format():
+    seen = []
+    await turns.respond(custom(), history(), model({"say": "x"}, seen))
+    system = seen[0][0]
+    assert "Lines left: 3 of 3." in system
+    assert '"connect"' in system and "{{context}}" not in system
+
+
+# --- witnesses -------------------------------------------------------------
+
+@pytest.mark.parametrize("who", ["conductor", "stationmaster", "passenger"])
+async def test_witness_hangs_up_back_to_elias(who):
+    state = story.connect(CallState(), who, "asked words")
+    t = await turns.respond(custom(who, state), history("Goodbye."), model({"say": "Goodbye.", "hang_up": True}))
+    assert t.handoff["next"] == "elias" and t.handoff["reason"] == "hang_up"
+    back = CallState.from_param(t.handoff["state"])
+    assert back.returning_from == who and back.lines_used == 1
+
+
+async def test_witness_cannot_connect_anyone():
+    state = story.connect(CallState(), "conductor", "x")
+    t = await turns.respond(custom("conductor", state), history(), model({"say": "No.", "connect": "passenger"}))
+    assert t == turns.Turn("No.")
+
+
+async def test_witness_prompt_carries_only_the_operators_words():
+    seen = []
+    state = story.connect(story.connect(CallState(), "conductor", "the train"), "passenger", "her")
+    await turns.respond(custom("passenger", state), history(), model({"say": "x"}, seen))
+    system = seen[0][0]
+    assert 'asking for "her"' in system
+    assert '"hang_up"' in system and '"connect"' not in system
+
+
+# --- failures and session edges --------------------------------------------
+
+@pytest.mark.parametrize("raw", [None, "not json", '{"say": ""}'])
+async def test_unusable_model_output_gives_no_line(raw):
+    t = await turns.respond(custom(), history(), model(raw))
+    assert t.say is None and t.handoff is None
+
+
+async def test_an_unusable_reply_is_retried_once():
+    replies = ['{"say": ""}', '{"say": "Who do you want?"}']
+    calls = []
+
+    async def flaky(system, hist):
+        calls.append(1)
+        return replies.pop(0)
+
+    t = await turns.respond(custom(), history("Someone."), flaky)
+    assert t.say == "Who do you want?" and len(calls) == 2
+
+
+async def test_a_usable_reply_is_not_retried():
+    calls = []
+
+    async def good(system, hist):
+        calls.append(1)
+        return '{"say": "Who do you want?"}'
+
+    await turns.respond(custom(), history("Someone."), good)
+    assert len(calls) == 1
+
+
+async def test_retries_are_bounded():
+    calls = []
+
+    async def broken(system, hist):
+        calls.append(1)
+        return None
+
+    await turns.respond(custom(), history(), broken)
+    assert len(calls) == 1 + turns.RETRIES
+
+
+def test_unknown_character_falls_back_to_elias():
+    key, state = turns.session_parts({"character": "nobody", "state": "garbage"})
+    assert key == "elias" and state == CallState()
+
+
+def test_greeting_depends_on_the_session():
+    assert turns.greeting(custom("stationmaster")) == "Stationmaster's office."
+
+
+def test_time_limit_hands_a_witness_back_to_elias_and_ends_with_elias():
+    state = story.connect(CallState(), "conductor", "x")
+    back = turns.time_limit_handoff(custom("conductor", state))
+    assert back["next"] == "elias" and CallState.from_param(back["state"]).returning_from == "conductor"
+    assert turns.time_limit_handoff(custom("elias"))["next"] is None

@@ -1,16 +1,19 @@
 # Story
 
-Working material for the characters and prompts.
+Working material for the story. The character prompts themselves live with the code, in `backend/app/characters/prompts/`, so they deploy with it.
 
-| File | State |
+| File | What it is |
 |---|---|
-| `premise.md` | Draft, accepted as the working baseline. Holds the answers to the open narrative questions and the decisions made so far. |
-| `passenger-prompt.md` | v8. The text between its markers is what the model receives. Includes the version history and the handoff rules. |
-| `test-transcripts/` | The three scenarios the Passenger prompt is tested against (cooperative, short-circuit, adversarial). |
+| `premise.md` | The premise and the story decisions made so far. Working draft. |
+| `test-transcripts/` | Three caller scenarios (cooperative, short-circuit, adversarial) used to test her. |
 
-Still to write, created when each is ready:
-- `character-bibles.md`: Elias, the Conductor, the Stationmaster, the Passenger.
-- `approved-dialogue.md`: lines worth keeping, chosen from test output.
-- Prompts for Elias, the Conductor and the Stationmaster.
+The prompts each carry their own version history:
 
-Raw benchmark output is not stored in git. `backend/scripts/bench_models.py` regenerates it under `backend/runs/`.
+| Character | File | Version |
+|---|---|---|
+| Elias, the operator | `backend/app/characters/prompts/elias.md` | v7 |
+| The Conductor | `backend/app/characters/prompts/conductor.md` | v2 |
+| The Stationmaster | `backend/app/characters/prompts/stationmaster.md` | v2 |
+| Her | `backend/app/characters/prompts/passenger.md` | v9 |
+
+Not written yet: character bibles, and a set of approved lines chosen from test calls.

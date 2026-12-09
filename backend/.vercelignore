@@ -9,3 +9,4 @@ scripts/
 .pytest_cache/
 .hypothesis/
 .coverage
+practice/

@@ -1,0 +1,128 @@
+"""One turn of a conversation: ask the character's model, read its reply, decide what happens.
+
+Transport-free. The WebSocket route (and the practice line) supply the model call.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from app.characters import registry
+from app.engine import guards, story
+from app.engine.llm import speakable
+
+logger = logging.getLogger(__name__)
+
+# (system prompt, history) -> raw model text, or None on failure
+ModelCall = Callable[[str, list[dict[str, str]]], Awaitable[str | None]]
+
+NO_LINES_LINE = "There are no lines left to give you."
+RETRIES = 1
+
+
+@dataclass(frozen=True)
+class ParsedReply:
+    say: str
+    connect: str | None = None
+    end_call: bool = False
+    hang_up: bool = False
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What to say, and the handoff to send afterwards (None: the session continues)."""
+    say: str | None
+    handoff: dict | None = None
+
+
+_OBJECT = re.compile(r"\{.*\}", re.DOTALL)
+
+
+def parse_reply(raw: str | None) -> ParsedReply | None:
+    """Read the model's JSON reply. None if there is nothing sayable in it."""
+    if not raw:
+        return None
+    text = raw.strip()
+    try:
+        data = json.loads(text)
+    except ValueError:
+        m = _OBJECT.search(text)  # tolerate code fences or stray text around the object
+        try:
+            data = json.loads(m.group(0)) if m else None
+        except ValueError:
+            data = None
+    if not isinstance(data, dict):
+        return None
+    say = speakable(str(data.get("say") or ""))
+    connect = data.get("connect")
+    return ParsedReply(
+        say=say,
+        connect=connect if isinstance(connect, str) else None,
+        end_call=data.get("end_call") is True,
+        hang_up=data.get("hang_up") is True,
+    )
+
+
+def session_parts(custom: dict[str, str]) -> tuple[str, story.CallState]:
+    """Character and state for a session, from the setup message's customParameters."""
+    key = custom.get("character")
+    if key not in registry.CHARACTERS:
+        key = registry.OPERATOR
+    return key, story.CallState.from_param(custom.get("state"))
+
+
+def greeting(custom: dict[str, str]) -> str:
+    key, state = session_parts(custom)
+    return story.greeting_for(key, state)
+
+
+def time_limit_handoff(custom: dict[str, str]) -> dict:
+    """At the session time limit: a connected character hands back to Elias; Elias ends the call."""
+    key, state = session_parts(custom)
+    if key == registry.OPERATOR:
+        return story.handoff(None, state, "time_limit")
+    return story.handoff(registry.OPERATOR, story.returned(state, key), "time_limit")
+
+
+async def respond(custom: dict[str, str], history: list[dict[str, str]], model_call: ModelCall) -> Turn:
+    key, state = session_parts(custom)
+    system = registry.system_prompt(key, story.context_for(key, state))
+    reply = None
+    for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
+        reply = parse_reply(await model_call(system, history))
+        if reply is not None and (reply.say or reply.connect or reply.end_call or reply.hang_up):
+            break
+    if reply is None:
+        return Turn(None)
+
+    if key == registry.OPERATOR:
+        if reply.connect is not None:
+            asked = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+            connected = story.connect(state, reply.connect, asked)
+            if connected is not None:
+                return Turn(reply.say or None, story.handoff(reply.connect, connected, "connect"))
+            if state.lines_left <= 0:
+                return Turn(NO_LINES_LINE)
+            logger.warning("elias asked to connect to unknown destination %r", reply.connect)
+        if reply.end_call:
+            return Turn(reply.say or None, story.handoff(None, state, "caller_done"))
+        return Turn(reply.say or None)
+
+    if key == "passenger" and reply.say:
+        broken = guards.broken_rules(reply.say, history)
+        if broken:
+            # Her rules: ask once more with a correction; then remove what still breaks them.
+            retry = parse_reply(await model_call(system + guards.correction_note(broken), history))
+            if retry is not None and retry.say and not guards.broken_rules(retry.say, history):
+                reply = retry
+            else:
+                turn_number = sum(1 for m in history if m["role"] == "user")
+                still = guards.broken_rules(reply.say, history)
+                reply = ParsedReply(say=guards.strip_broken(reply.say, still, turn_number), hang_up=reply.hang_up)
+
+    if reply.hang_up:
+        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"))
+    return Turn(reply.say or None)

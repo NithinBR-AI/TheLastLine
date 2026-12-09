@@ -16,7 +16,7 @@ import pytest
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
-PROMPT_FILE = ROOT / "story" / "passenger-prompt.md"
+PROMPT_FILE = BACKEND / "app" / "characters" / "prompts" / "passenger.md"
 SCENARIO_DIR = ROOT / "story" / "test-transcripts"
 
 
