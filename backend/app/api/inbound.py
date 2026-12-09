@@ -15,7 +15,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 from twilio.jwt.access_token import AccessToken
 from twilio.jwt.access_token.grants import VoiceGrant
@@ -58,6 +58,12 @@ def session_twiml(request: Request, settings: Settings, session: story.NextSessi
 
 
 # --- browser page and token -------------------------------------------------
+
+@router.get("/", include_in_schema=False)
+async def home() -> RedirectResponse:
+    """The bare address is what people open; send them to the call page."""
+    return RedirectResponse("/call", status_code=307)
+
 
 @router.get("/call", include_in_schema=False)
 async def call_page() -> FileResponse:

@@ -43,3 +43,6 @@ htmlcov/
 
 # Practice line: local-only tool, never committed or deployed
 backend/practice/
+
+# Story drafts: working notes, not committed
+story/drafts/

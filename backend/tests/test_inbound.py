@@ -339,6 +339,12 @@ def test_relay_time_limit_hands_a_witness_back_to_elias(env, client, fake_model,
 
 # --- call page --------------------------------------------------------------
 
+def test_the_bare_address_goes_to_the_call_page(client):
+    r = client.get("/", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/call"
+    assert client.get("/").status_code == 200  # followed through to the page
+
+
 def test_call_page_and_assets_are_served(client):
     page = client.get("/call")
     assert page.status_code == 200 and "text/html" in page.headers["content-type"]
