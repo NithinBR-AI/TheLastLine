@@ -57,6 +57,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Session end with handoff data**, `<Connect action>` | Hanging up returns you to the exchange, one line fewer |
 | **Custom parameters** (`<Parameter>`) | Each new session knows who is on the line and what has happened so far |
 | **Reconnect** (`application_reconnect`) | The call survives the host dropping a socket |
+| **Call Message Events** (user-defined messages) | The switchboard on the page moves with the call: the plug follows whoever you are talking to, and a lamp goes dark for each line used |
 | **Webhook signature validation** | Every request and WebSocket handshake must come from Twilio |
 
 ## How a call works
@@ -77,7 +78,8 @@ Browser (call page)
 2. `/twiml` starts a Conversation Relay session for Elias. Conversation Relay handles speech to text, text to speech, turn-taking and interruptions; our server talks to it over a signed WebSocket.
 3. Each caller turn goes to that character's prompt on the model, which replies in a fixed JSON shape: what to say, and whether to connect or hang up.
 4. When Elias connects someone, the session ends with a handoff. Twilio requests `/twiml/after`, which starts the next character's session with their own greeting and voice.
-5. The call's state (lines used, who was asked for, in the caller's own words) travels inside those handoffs and the TwiML parameters. There is no database, and any server instance can take any session. Everything read back in is validated and clamped.
+5. As each session starts, the server sends a user-defined message on the call (Twilio Call Message Events). The Voice SDK delivers it to the page, which moves the switchboard: who is on the line, and how many lines are used. It carries nothing the caller said.
+6. The call's state (lines used, who was asked for, in the caller's own words) travels inside those handoffs and the TwiML parameters. There is no database, and any server instance can take any session. Everything read back in is validated and clamped.
 
 ## Model
 
@@ -171,6 +173,7 @@ backend/
       guards.py            Story rules enforced in code
     voice/
       conversation_relay.py  One Conversation Relay session
+      call_messages.py     Switchboard updates to the caller's page (Call Message Events)
       twiml.py             TwiML returned to Twilio
     security/twilio_validation.py  Twilio signature checks
     static/                The call page (call.html, call.js, call.css)

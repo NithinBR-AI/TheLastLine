@@ -53,10 +53,22 @@
     });
   }
 
-  // Sent by the practice line now, and by the live visualizer later.
+  // Sent by the practice line, which has no Twilio call.
   document.addEventListener("exchange:connection", function (event) {
     if (event.detail) showConnection(event.detail.character, event.detail.linesUsed || 0);
   });
+
+  // A switchboard update from the server: {"type": "switchboard", "character": ..., "linesUsed": n}.
+  // Content may arrive parsed or as a JSON string; anything else is ignored.
+  function onSwitchboard(content) {
+    let data = content;
+    if (typeof data === "string") {
+      try { data = JSON.parse(data); } catch (e) { return; }
+    }
+    if (!data || data.type !== "switchboard" || !Object.prototype.hasOwnProperty.call(JACK, data.character)) return;
+    const used = Number(data.linesUsed);
+    showConnection(data.character, Number.isInteger(used) && used >= 0 && used <= 3 ? used : 0);
+  }
 
   function setStatus(text) {
     statusLine.textContent = text;
@@ -124,6 +136,8 @@
         setState("connected");
         setStatus("You are on the line.");
       });
+      // The server tells the page who is on the line as each session starts (Twilio Call Message Events).
+      activeCall.on("messageReceived", function (message) { onSwitchboard(message && message.content); });
       activeCall.on("disconnect", function () { cleanUp("The line has gone quiet.", true); });
       activeCall.on("cancel", function () { cleanUp("The call did not go through.", false); });
       activeCall.on("error", function (error) { setStatus("The line crackled: " + error.message); });

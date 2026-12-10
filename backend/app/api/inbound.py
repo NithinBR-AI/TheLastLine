@@ -25,7 +25,7 @@ from app.config import Settings, get_settings
 from app.engine import story, turns
 from app.engine.llm import complete
 from app.security.twilio_validation import is_valid_signature
-from app.voice import twiml
+from app.voice import call_messages, twiml
 from app.voice.conversation_relay import RelaySession
 
 logger = logging.getLogger(__name__)
@@ -162,6 +162,11 @@ async def relay(ws: WebSocket) -> None:
         )
         await session.end_for_time()
 
+    sender = (
+        call_messages.twilio_sender(s.twilio_account_sid, s.twilio_api_key_sid, s.twilio_api_key_secret)
+        if s.twilio_account_sid and s.twilio_api_key_sid and s.twilio_api_key_secret else None
+    )
+    updates: set[asyncio.Task] = set()  # keep references so pending sends are not garbage-collected
     timer: asyncio.Task | None = None
     try:
         while True:
@@ -172,6 +177,11 @@ async def relay(ws: WebSocket) -> None:
                 logger.warning("non-JSON relay message ignored")
                 continue
             await session.handle(message)
+            if message.get("type") == "setup":
+                # Move the switchboard on the caller's page, in the background so the call never waits.
+                update = asyncio.create_task(call_messages.send_switchboard(session.call_sid, session.custom, sender))
+                updates.add(update)
+                update.add_done_callback(updates.discard)
             # The clock starts once setup says who is on the line, so a time-out knows where to hand back.
             if timer is None and message.get("type") == "setup":
                 logger.info(

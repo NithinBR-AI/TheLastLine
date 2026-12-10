@@ -251,13 +251,58 @@ def open_relay(client):
     return client.websocket_connect("/relay", headers={"X-Twilio-Signature": sign("ws://testserver/relay")})
 
 
-def setup(character="elias", state=None):
-    return json.dumps({"type": "setup", "callSid": "CA1",
+REAL_SID = "CA" + "0123456789abcdef" * 2
+
+
+def setup(character="elias", state=None, call_sid="CA1"):
+    return json.dumps({"type": "setup", "callSid": call_sid,
                        "customParameters": {"character": character, "state": (state or story.CallState()).to_param()}})
 
 
 def say(text):
     return json.dumps({"type": "prompt", "voicePrompt": text, "lang": "en-US", "last": True})
+
+
+def test_each_session_start_moves_the_switchboard(env, client, fake_model, switchboard_sends):
+    env()
+    state = story.connect(story.connect(story.CallState(), "conductor", "x"), "stationmaster", "y")
+    with open_relay(client) as ws:
+        ws.send_text(setup("stationmaster", state, REAL_SID))
+        ws.send_text(say("Hello?"))
+        ws.receive_text()  # by the time he answers, the update has gone
+    assert switchboard_sends == [(REAL_SID, '{"type":"switchboard","character":"stationmaster","linesUsed":2}')]
+
+
+def test_no_switchboard_update_without_a_twilio_api_key(env, client, fake_model, switchboard_sends):
+    env(TWILIO_API_KEY_SID=None)
+    with open_relay(client) as ws:
+        ws.send_text(setup(call_sid=REAL_SID))
+        ws.send_text(say("Hello?"))
+        ws.receive_text()
+    assert switchboard_sends == []
+
+
+def test_a_failing_switchboard_update_never_breaks_the_call(env, client, fake_model, monkeypatch):
+    env()
+
+    def failing_sender(*keys):
+        def send(call_sid, content):
+            raise RuntimeError("Twilio is down")
+        return send
+
+    monkeypatch.setattr("app.voice.call_messages.twilio_sender", failing_sender)
+    with open_relay(client) as ws:
+        ws.send_text(setup(call_sid=REAL_SID))
+        ws.send_text(say("Hello?"))
+        reply = json.loads(ws.receive_text())
+    assert reply["token"] == "Who are you trying to reach?"
+
+
+def test_the_call_page_moves_the_board_on_switchboard_messages():
+    js = (inbound.STATIC / "call.js").read_text(encoding="utf-8")
+    assert 'activeCall.on("messageReceived"' in js
+    assert 'data.type !== "switchboard"' in js  # anything else is ignored
+    assert "hasOwnProperty.call(JACK, data.character)" in js  # only known jacks
 
 
 def test_relay_rejects_unsigned_handshake(env, client):

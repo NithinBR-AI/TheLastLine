@@ -29,6 +29,20 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+@pytest.fixture(autouse=True)
+def switchboard_sends(monkeypatch):
+    """Tests never call Twilio. Switchboard updates are recorded here as (call_sid, content) instead."""
+    from app.voice import call_messages
+
+    sent: list[tuple[str, str]] = []
+
+    def recording_sender(account_sid, api_key_sid, api_key_secret):
+        return lambda call_sid, content: sent.append((call_sid, content))
+
+    monkeypatch.setattr(call_messages, "twilio_sender", recording_sender)
+    return sent
+
+
 @pytest.fixture(scope="session")
 def prompt_file_text() -> str:
     return PROMPT_FILE.read_text(encoding="utf-8")
