@@ -248,3 +248,35 @@ async def test_error_and_unknown_messages_do_not_crash():
     await s.handle({"type": "dtmf", "digit": "1"})
     await s.handle({"type": "mystery"})
     assert h.sent == []
+
+
+# --- the guess is stored in the session ------------------------------------------
+
+@dataclass
+class Said:
+    say: str | None
+    handoff: dict | None = None
+    said_it: bool = False
+
+
+async def test_once_a_turn_reports_the_guess_later_turns_carry_it():
+    h = Harness(turns=[Said("Yes. It was for you.", said_it=True), Said("I know.")])
+    s = h.session()
+    await s.handle(setup_msg("passenger"))
+    await s.handle(prompt("Oh, with me?"))
+    await s.wait_idle()
+    await s.handle(prompt("I'm sorry."))
+    await s.wait_idle()
+    assert "said_it" not in h.calls[0][0] and h.calls[1][0].get("said_it") == "1"
+
+
+async def test_a_reconnect_keeps_the_stored_guess_and_a_new_session_does_not():
+    h = Harness(turns=[Said("Yes.", said_it=True), Said("x"), Said("y")])
+    s = h.session()
+    await s.handle(setup_msg("passenger"))
+    await s.handle(prompt("Was it me?"))
+    await s.wait_idle()
+    await s.handle(setup_msg("passenger", connectionType="reconnect", reconnectAttempt=1))
+    assert s.custom.get("said_it") == "1"
+    await s.handle(setup_msg("elias"))
+    assert "said_it" not in s.custom

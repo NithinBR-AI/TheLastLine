@@ -56,7 +56,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Non-interruptible lines** | "Putting you through" can't be talked over; the line clicks through |
 | **Session end with handoff data**, `<Connect action>` | Hanging up returns you to the exchange, one line fewer |
 | **Custom parameters** (`<Parameter>`) | Each new session knows who is on the line and what has happened so far |
-| **Reconnect** (`application_reconnect`) | The call survives the host dropping a socket |
+| **Reconnect** (`application_reconnect`) | The call stays up if the host drops a socket, though the character's memory of that conversation starts again |
 | **Call Message Events** (user-defined messages) | The switchboard on the page moves with the call: the plug follows whoever you are talking to, and a lamp goes dark for each line used |
 | **Webhook signature validation** | Every request and WebSocket handshake must come from Twilio |
 
@@ -123,16 +123,16 @@ Fill in `backend/.env`; every variable is described in `.env.example`. Never com
 
 ### Voices
 
-Each character's Conversation Relay session sets its own ElevenLabs voice. The value is `<voice ID>-v4`: the ID picks the voice, and `-v4` picks the ElevenLabs v4 model, which Twilio recommends for its low latency. Voice IDs come from the ElevenLabs voice search on Twilio's [voice configuration page](https://www.twilio.com/docs/voice/conversationrelay/voice-configuration).
+Each character's Conversation Relay session sets its own ElevenLabs voice. The value is the plain voice ID, with no model suffix, so ElevenLabs uses its default model for the language (Flash 2.5 for `en-GB`). With the v4 model (`<voice ID>-v4`), the voices did not keep their British accents on a live call. Voice IDs come from the ElevenLabs voice search on Twilio's [voice configuration page](https://www.twilio.com/docs/voice/conversationrelay/voice-configuration).
 
 | Character | Voice | Variable and value |
 |---|---|---|
-| Elias | Daniel: British, steady broadcaster | `VOICE_ELIAS=onwK4e9ZLuTAKqWW03F9-v4` |
-| The Conductor | George: British, warm | `VOICE_CONDUCTOR=JBFqnCBsd6RMkjVDRZzb-v4` |
-| The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO-v4` |
-| Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku-v4` |
+| Elias | Daniel: British, steady broadcaster | `VOICE_ELIAS=onwK4e9ZLuTAKqWW03F9` |
+| The Conductor | George: British, warm | `VOICE_CONDUCTOR=JBFqnCBsd6RMkjVDRZzb` |
+| The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO` |
+| Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku` |
 
-With `TTS_PROVIDER=ElevenLabs` and `TTS_LANGUAGE=en-GB` (the default). The language sets the accent of speech output only: ElevenLabs v4 adapts its accent to it, and Conversation Relay's default of `en-US` makes British voices sound American. Speech recognition keeps its default, so callers with any accent are understood. If a voice does not change on a call, drop `-v4` and use the plain ID.
+With `TTS_PROVIDER=ElevenLabs` and `TTS_LANGUAGE=en-GB` (the default). The language applies to speech output only and picks the default model; speech recognition keeps its default, so callers with any accent are understood.
 
 ### Common tasks
 
@@ -210,7 +210,8 @@ After two lines spent on the others, Elias says that people who call on the last
 - **Staged knowledge.** Before he guesses, her prompt holds only her side of the night. What he did, and the reversal, are added by the app only once he has said it or guessed it (`guards.her_stage_note`). Earlier versions gave her everything up front, and she leaked it in phrasings no rule anticipated.
 - **One stage note per turn.** Before the guess, ask, last hint, after the guess: exactly one, each written to stand alone. A test checks every combination of guess and turn count.
 - **A hint ladder for a caller who never guesses.** Her voice; then, on his third turn, who does he think left her there; two turns later, one last hint that the man she waited for had his voice.
-- **A guard on her replies.** Before he says it, a sentence that tells him what he did is retried once with a correction, then removed. A guess ("was it me?") counts as saying it.
+- **Three ways to hear the guess.** Speech recognition garbles the line that matters most ("Was it me?" once arrived as "Oh, with me?"). The app counts a guess when its patterns match, when a short answer with "me" follows her asking who it was, or when her own model, reading the conversation, judges that he has guessed; then it asks her again with the reversal.
+- **A guard on her replies.** Before he says it, a sentence that tells him what he did is retried once with a correction, then removed.
 - **Fixed lines.** Elias's return lines, including the observation after two lines, are written in code so they always land.
 - **Her context is a neutral line.** She is never given the caller's words to Elias, because she read them back.
 

@@ -272,6 +272,17 @@ def test_speech_is_british_and_recognition_keeps_its_default(env, client):
     assert "language" not in relay and "transcriptionLanguage" not in relay
 
 
+def test_speech_recognition_gets_hints_for_the_words_callers_say(env, client):
+    env()
+    relay = relay_of(client.post("/twiml", data={"CallSid": "CA1"},
+                                 headers={"X-Twilio-Signature": sign("http://testserver/twiml", {"CallSid": "CA1"})}).text)
+    # Recognition stays on the account default (Deepgram nova-3-general for accounts new to Conversation Relay).
+    assert relay.get("transcriptionProvider") is None and relay.get("speechModel") is None
+    hints = [h.strip() for h in relay.get("hints").split(",")]
+    for phrase in ("Was it me", "Am I the man", "conductor", "stationmaster", "platform", "train"):
+        assert phrase in hints
+
+
 def test_speech_language_can_be_changed(env, client):
     env(TTS_LANGUAGE="en-US")
     relay = relay_of(client.post("/twiml", data={"CallSid": "CA1"},

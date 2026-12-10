@@ -29,6 +29,7 @@ class ParsedReply:
     connect: str | None = None
     end_call: bool = False
     hang_up: bool = False
+    he_said_it: bool = False  # her reading of his last line (passenger only)
 
 
 @dataclass(frozen=True)
@@ -36,6 +37,7 @@ class Turn:
     """What to say, and the handoff to send afterwards (None: the session continues)."""
     say: str | None
     handoff: dict | None = None
+    said_it: bool = False  # she now treats him as having said it; the session stores this
 
 
 _OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -63,6 +65,7 @@ def parse_reply(raw: str | None) -> ParsedReply | None:
         connect=connect if isinstance(connect, str) else None,
         end_call=data.get("end_call") is True,
         hang_up=data.get("hang_up") is True,
+        he_said_it=data.get("he_said_it") is True,
     )
 
 
@@ -89,9 +92,13 @@ def time_limit_handoff(custom: dict[str, str]) -> dict:
 
 async def respond(custom: dict[str, str], history: list[dict[str, str]], model_call: ModelCall) -> Turn:
     key, state = session_parts(custom)
-    system = registry.system_prompt(key, story.context_for(key, state))
+    base = registry.system_prompt(key, story.context_for(key, state))
+    system = base
+    admitted = False
     if key == "passenger":
-        system += guards.her_stage_note(history)  # what she may know depends on what he has said
+        admitted = custom.get("said_it") == "1" or guards.caller_has_admitted(history)
+        # What she may know depends on what he has said.
+        system = base + (guards.REVERSAL_NOTE if admitted else guards.her_stage_note(history))
     reply = None
     for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
         reply = parse_reply(await model_call(system, history))
@@ -113,18 +120,33 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
             return Turn(reply.say or None, story.handoff(None, state, "caller_done"))
         return Turn(reply.say or None)
 
+    if key == "passenger" and not admitted and reply.he_said_it:
+        # The code missed his guess but she heard it (speech recognition garbles it). Ask again with
+        # what she may now tell him; that reply is allowed to say what he did.
+        logger.info("guess heard by her, not by the patterns; asking again with the reversal")
+        system = base + guards.REVERSAL_NOTE
+        again = parse_reply(await model_call(system, history))
+        if again is not None and again.say:
+            reply, admitted = again, True
+        else:
+            system = base + guards.her_stage_note(history)  # no usable reply: carry on as before the guess
+
+    def broken_now(text: str) -> list[guards.Rule]:
+        # Once he has said it (by any detector), she may say what he did; the other rules still hold.
+        return [r for r in guards.broken_rules(text, history) if not (admitted and r.name == "says what he did")]
+
     if key == "passenger" and reply.say:
-        broken = guards.broken_rules(reply.say, history)
+        broken = broken_now(reply.say)
         if broken:
             # Her rules: ask once more with a correction; then remove what still breaks them.
             retry = parse_reply(await model_call(system + guards.correction_note(broken), history))
-            if retry is not None and retry.say and not guards.broken_rules(retry.say, history):
+            if retry is not None and retry.say and not broken_now(retry.say):
                 reply = retry
             else:
                 turn_number = sum(1 for m in history if m["role"] == "user")
-                still = guards.broken_rules(reply.say, history)
+                still = broken_now(reply.say)
                 reply = ParsedReply(say=guards.strip_broken(reply.say, still, turn_number), hang_up=reply.hang_up)
 
     if reply.hang_up:
-        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"))
-    return Turn(reply.say or None)
+        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"), said_it=admitted)
+    return Turn(reply.say or None, said_it=admitted)

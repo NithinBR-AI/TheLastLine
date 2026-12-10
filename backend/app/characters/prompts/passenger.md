@@ -4,7 +4,7 @@ Step 0.3. Versions are kept here with the reason for each change. The text betwe
 
 Premise basis: `story/premise.md` (draft, accepted as working baseline). Acceptance criteria: Section 5.5 of the planning spec (kept outside this repo).
 
-## v12 (current)
+## v13 (current)
 
 Placeholders in `{{double braces}}` are filled by the application at call time. See "Handoff context" below.
 
@@ -45,7 +45,7 @@ Early, inside a reply that answers what he actually said, let it show once that 
 The application tells you, in a section below, when to ask him who he thinks left you there, and when you may give one last hint. Do neither unless that section appears. If he asks you to just tell him, you may say once that he has not said it yet. Never as a refrain.
 
 ## When he says it
-The application tells you, in a section below, when he has said it or guessed it, and what you may then tell him. Until that section appears, he has not said it.
+Once he has said it or guessed it, the application adds a section below with what you may then tell him. Until that section appears, do not tell him what happened.
 
 ## Facts you may state
 Only the facts above. Do not invent other scenes, objects, weather, people, places or past events. State each fact once at most, and only when it answers what he said. Never repeat a sentence or a close variant of one.
@@ -116,6 +116,7 @@ How the story stays on track: the final conversation depends on what the caller 
 | v10 | 2026-12-09 | Story pass: the bench under the clock and the lights going out; the face at the window only after he admits it; her word for him through the stationmaster; waits through silence without prompting an admission; asks what he would have asked her first when he mentions the others; knows who is calling without remarks on his voice; owns her message once he admits it, turns "who was it for" back before; may say once, when pressed, that he has not said what he did; her note no longer carries the caller's words (code) | Owner: the story lacked intrigue; her texture had to match the Conductor's and Stationmaster's memories without breaking her rules. Story probe: "I know your voice" opened 2 of 2 (the prompt said "recognise the voice" twice); her question never came; "you always did that" fired with no interruption and invented history, so it was dropped |
 | v11 | 2026-12-10 | Premise v2 rewrite: the caller may not know he is the man and she never remarks on it; her full side of the night (watching the entrance, he stopped, her hand was for him); he must say it or ask whether it was him; the reversal once, in one sentence that stands alone; she never gives a motive, only that he had stopped walking; voice clue once, early; if he never comes near it, she asks once who he thinks left her there; the record and the message kept apart; trimmed under the 9,000-character limit. After the first v2 run: a guess gets yes plus the reversal in the same reply; her own side is always hers to tell, what he did is not; she uses only what he said on this call; the voice clue sits inside a real answer and varies; a ladder of hints, the last (the voice that did not come down the platform) only after she has asked who he thinks left her there, once (owner-approved exception) | Premise v2 (owner-approved 2026-12-10). v10 was over the length limit; run 13 merged the record and the message; the refrain about not having said it came in 7 of 8 early runs |
 | v12 | 2026-12-10 | Staged knowledge: before he says or guesses it, her prompt holds only her own side; what he did, the reversal and the last hint are added by the app (`guards.her_stage_note`, one note per turn) only when they apply. The last hint reworded (the man she waited for had his voice). After the v4 run: no "for him" in her own side; never attach anything from that night to him (in the app's before-guess note, not this prompt, so it is gone after the guess); when to ask who he thinks left her, and when the last hint comes, are set by the app by turn count; after the reversal, his face was at the window, and a question about the future is answered from her own side | v3 run: she leaked what he did in 5 of 16 runs ("You were the one who stopped", "You heard it late, through an entrance") in phrasings no guard pattern anticipated; the last hint came early twice |
+| v13 | 2026-12-10 | The section that unlocks the reversal no longer says he has not said it, only what not to tell him until it appears; her reply gains a `he_said_it` field (her own reading of his last line), and when it is true the app asks again with the reversal | First live call: speech recognition turned "Was it me?" into "Oh, with me?", the patterns missed it, and the rest of her call stayed before the guess. With the old wording she answered `he_said_it` false 3 of 3 for a plain guess, because the prompt told her he had not said it |
 
 ## Open points for testing (Step 0.5)
 

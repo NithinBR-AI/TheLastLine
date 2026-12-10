@@ -32,6 +32,8 @@ def test_admissions_are_recognised(line):
     "Was I the one at the window?",
     "Am I him?",
     "I'm him, aren't I?",
+    "So the man, was it, was he... me?",
+    "Was the man... me?",
 ])
 def test_guesses_count_as_saying_it(line):
     assert guards.caller_has_admitted([{"role": "user", "content": line}])
@@ -44,6 +46,9 @@ def test_guesses_count_as_saying_it(line):
     "You ruined my life by staying.",
     "Hello, it's me.",  # a greeting, not a guess
     "Who was the man at the window?",
+    "Was he looking at me?",
+    "Is it about me?",
+    "Was it hard for me to find you?",
 ])
 def test_non_admissions_are_not_counted(line):
     assert not guards.caller_has_admitted([{"role": "user", "content": line}])
@@ -216,6 +221,53 @@ def test_the_broad_backstop_catches_that_night_attached_to_him(line):
 ])
 def test_the_broad_backstop_leaves_this_call_alone(line):
     assert not guards.says_his_act(line)
+
+
+# --- the guess on a real call (first live call, 19:23) -------------------------
+
+def _after_her(her_line, his_line):
+    return [{"role": "assistant", "content": her_line}, {"role": "user", "content": his_line}]
+
+
+@pytest.mark.parametrize(("her_line", "his_line"), [
+    ("You tell me.", "Oh, with me?"),                       # the live call, word for word
+    ("Who do you think left me there?", "Me?"),
+    ("Who do you think left me there?", "Was it... me?"),
+    ("Who was it, then?", "It was me, wasn't it"),
+])
+def test_a_short_me_answer_to_her_question_is_a_guess(her_line, his_line):
+    assert guards.caller_has_admitted(_after_her(her_line, his_line))
+
+
+@pytest.mark.parametrize(("her_line", "his_line"), [
+    ("Who do you think left me there?", "I don't know."),   # the usual answer; "I" alone never counts
+    ("Who do you think left me there?", "Not me."),
+    ("Who do you think left me there?", "Do you know me?"),
+    ("Who do you think left me there?", "Just tell me."),
+    ("Who do you think left me there?", "I think it was someone who never came back for me at all."),  # too long
+    ("I'm here.", "Oh, with me?"),                           # she did not ask who
+    ("I'm here.", "Are you still with me?"),
+    ("Who do you think left me there?", "Excuse me?"),
+    ("Who do you think left me there?", "Pardon me?"),
+    ("Who do you think left me there?", "Beats me."),
+    ("Who do you think left me there?", "Can you hear me?"),
+    ("What do you want from me now, after all this time?", "Me?"),  # not a question about who it was
+    ("Who's calling at this hour, do you suppose?", "Me."),          # "who" but not who left her
+])
+def test_other_answers_are_not_a_guess(her_line, his_line):
+    assert not guards.caller_has_admitted(_after_her(her_line, his_line))
+
+
+@pytest.mark.parametrize("reversal", [
+    "Yes. You stopped. I raised my hand, and it was for you. I let you go.",
+    "I raised my hand for you.",
+    "That was for you.",
+])
+def test_once_she_has_given_the_reversal_the_call_stays_after_the_guess(reversal):
+    h = [{"role": "user", "content": "Oh, with me?"}, {"role": "assistant", "content": reversal},
+         {"role": "user", "content": "Why did you let me go?"}]
+    assert guards.caller_has_admitted(h)
+    assert guards.her_stage_note(h) == guards.REVERSAL_NOTE
 
 
 def test_rules_apply_only_when_they_should():

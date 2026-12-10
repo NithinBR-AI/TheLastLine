@@ -23,7 +23,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 | Model adapter | `test_llm.py` | No | Streaming, timing, error handling, JSON mode, text cleanup (dashes become commas), a 5-second client timeout with no SDK retries |
 | Call state | `test_story.py` | No | Three lines; a connection uses one, a failed one does not; no connection after the last line; malformed or tampered state is clamped (property-tested); Elias's fixed return lines for every path; she is given none of the caller's words |
 | Turns | `test_turns.py` | No | Reading the model's JSON reply; connecting, hanging up, ending the call; one retry on an unusable reply; time-limit handoffs |
-| Her rules in code | `test_guards.py` | No | Before he says or guesses it, she never says what he did, who the man was or who her message was for; a guess counts; she never asks who is calling. Staged knowledge: exactly one stage note per turn for every combination of guess and turn count |
+| Her rules in code | `test_guards.py` | No | Before he says or guesses it, she never says what he did, who the man was or who her message was for; a guess counts, including a short "me" answer to her question and her own reading of a garbled line (`he_said_it`, in `test_turns.py`); she never asks who is calling. Staged knowledge: exactly one stage note per turn for every combination of guess and turn count |
 | Characters | `test_characters.py`, `test_passenger_prompt.py` | No | Prompt markers and placeholders, no quoted sample lines, version history consistent, key rules present, her prompt under the length limit and free of the facts that are staged |
 | Relay session | `test_conversation_relay.py` | No | Greeting, replies, superseded replies, interruptions keep only what was heard, handoff after the last line, time limit, an 8-second deadline per turn with a fallback line |
 | Switchboard updates | `test_call_messages.py` | No | Each session start sends one message to the caller's page (who is on the line, lines used) and nothing the caller said; only real Twilio call SIDs, never the practice line; a failed send is logged by error type and never touches the call. Tests never call Twilio |
@@ -99,9 +99,15 @@ These come from code, not the model, so they should be word for word. Everything
 
 ### What counts as guessing
 
-She tells you what really happened only once you say it, or ask it, yourself. These count: **"Was it me?"**, "Was that me?", "It was me.", "Am I the man?", "I was the man at the window.", "Am I him?", "I got on the train."
+She tells you what really happened only once you say it, or ask it, yourself. Speech recognition often garbles that line, so three things count:
 
-These do **not** count: "It's me." (a greeting), "Who was the man at the window?", "Tell me who it was."
+- **The clean phrases:** "Was it me?", "Was that me?", "It was me.", "Am I the man?", "I was the man at the window.", "Am I him?", "I got on the train."
+- **A short answer with "me"** right after she asks who it was: "Me?", or "Oh, with me?" as it once arrived.
+- **Her own judgement** of your last line, for anything garbled or half-finished.
+
+These do **not** count: "It's me." (a greeting), "I don't know.", "Not me.", "Who was the man at the window?", "Are you still with me?".
+
+In the logs, a guess caught only by her judgement shows as `guess heard by her, not by the patterns`.
 
 ### Test 1: follow the trail and guess (about 4 minutes)
 
@@ -236,4 +242,5 @@ You should hear: "The line is fading. I'll have to let you go." and you are back
 
 ## Not covered yet
 
+- **Memory across a reconnect.** If the host drops the WebSocket, Conversation Relay reconnects on a new one, and the character's history of that conversation (and whether he has guessed) starts again. Keeping it would need storage the app does not have.
 - **Many callers at once.** When 30 or more conversations ran at the same time, the model endpoint returned errors; callers then hear the fallback line.

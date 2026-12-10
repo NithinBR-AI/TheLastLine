@@ -11,6 +11,7 @@ def connect_relay(
     greeting: str,
     tts_provider: str,
     tts_language: str = "",
+    hints: str = "",
     voice: str,
     parameters: dict[str, str],
 ) -> str:
@@ -29,6 +30,8 @@ def connect_relay(
         # Reconnect after an unexpected drop; Vercel can cut a socket without warning (S0).
         "application_reconnect": "true",
     }
+    if hints:
+        attrs["hints"] = hints
     if tts_language:
         attrs["tts_language"] = tts_language
     if voice:

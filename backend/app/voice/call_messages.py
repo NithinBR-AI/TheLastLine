@@ -20,6 +20,8 @@ from collections.abc import Callable
 from app.engine import turns
 
 logger = logging.getLogger(__name__)
+# The Twilio library logs every request and its headers at INFO; that buried the call logs on Vercel.
+logging.getLogger("twilio.http_client").setLevel(logging.WARNING)
 
 SEND_TIMEOUT_S = 3.0
 # A real Twilio call SID. The practice line's "CA-practice-..." ids never match, so it never calls Twilio.

@@ -53,6 +53,7 @@ def session_twiml(request: Request, settings: Settings, session: story.NextSessi
         greeting=story.greeting_for(session.character, session.state),
         tts_provider=settings.tts_provider,
         tts_language=settings.tts_language,
+        hints=", ".join(registry.SPEECH_HINTS),
         voice=getattr(settings, character.voice_setting),
         parameters={"character": session.character, "state": session.state.to_param()},
     )

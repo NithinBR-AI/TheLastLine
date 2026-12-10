@@ -67,3 +67,8 @@ async def test_a_failed_send_is_logged_and_never_raises(monkeypatch):
 
     await call_messages.send_switchboard(SID, custom("elias", CallState()), broken)
     assert logged == [f"switchboard update failed call={SID}: RuntimeError"]  # only the error type, never the text
+
+
+def test_the_twilio_library_does_not_flood_the_call_logs():
+    import logging
+    assert logging.getLogger("twilio.http_client").getEffectiveLevel() >= logging.WARNING

@@ -34,6 +34,11 @@ MAX_SPEECH_WAIT = 6.0
 # empty-reply retry and her guard's retry together. Story probe 12: one call hung for 61.7 s.
 # Normal replies take 0.5 to 3.3 s.
 TURN_DEADLINE_S = 8.0
+# Set in the session's parameters once the caller has said it (any detector). Stored, not inferred
+# from her wording, so an interruption or a differently worded reversal cannot undo it.
+# Kept only while this session object lives: in the app, a reconnect arrives on a new WebSocket and a
+# new session, so the flag (and the history) start again then.
+SAID_IT = "said_it"
 
 
 def speech_seconds(text: str) -> float:
@@ -77,7 +82,10 @@ class RelaySession:
         kind = msg.get("type")
         if kind == "setup":
             self.call_sid = msg.get("callSid")
+            said_it = self.custom.get(SAID_IT)
             self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
+            if said_it and msg.get("connectionType") == "reconnect":
+                self.custom[SAID_IT] = said_it  # only if the reconnect reaches this same session (see SAID_IT)
             # Conversation Relay speaks the greeting itself (welcomeGreeting); record it as said.
             if msg.get("connectionType") != "reconnect":
                 greeting = self._greeting(self.custom)
@@ -107,6 +115,8 @@ class RelaySession:
         try:
             turn = await asyncio.wait_for(self._respond(dict(self.custom), list(self.history)), self._turn_deadline_s)
             say, handoff = turn.say, turn.handoff
+            if getattr(turn, "said_it", False):
+                self.custom[SAID_IT] = "1"
         except asyncio.TimeoutError:
             logger.warning("turn over %.0fs call=%s; fallback line", self._turn_deadline_s, self.call_sid)
             say, handoff = None, None

@@ -44,6 +44,14 @@ CHARACTERS: dict[str, Character] = {
     "passenger": Character("passenger", "Passenger", "Hello?", "voice_passenger"),
 }
 
+# Words and phrases callers say that speech recognition gets wrong (Conversation Relay `hints`).
+# First live call: "Was it me?" arrived as "Oh, with me?", "worked" as "walked", "train" as "track".
+SPEECH_HINTS = (
+    "Was it me", "Was that me", "Am I the man", "It was me",
+    "conductor", "stationmaster", "operator", "platform", "platform two", "train", "northbound",
+    "the man at the window", "lamp post", "marked absent", "worked on the train",
+)
+
 # Said by the app, not the model, so they are always available.
 FALLBACK_LINE = "The line crackled. Say that again?"
 CLOSING_LINE = "The line is fading. I'll have to let you go."

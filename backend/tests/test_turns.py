@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from app.engine import story, turns
+from app.engine import guards, story, turns
 from app.engine.story import CallState
 
 
@@ -170,3 +170,103 @@ def test_time_limit_hands_a_witness_back_to_elias_and_ends_with_elias():
     back = turns.time_limit_handoff(custom("conductor", state))
     assert back["next"] == "elias" and CallState.from_param(back["state"]).returning_from == "conductor"
     assert turns.time_limit_handoff(custom("elias"))["next"] is None
+
+
+# --- her own reading of the guess (he_said_it) ---------------------------------
+
+def _her_call(*replies):
+    seen = []
+
+    async def call(system, hist):
+        seen.append(system)
+        return json.dumps(replies[min(len(seen) - 1, len(replies) - 1)])
+
+    return call, seen
+
+
+def _her_history(*lines):
+    h = [{"role": "assistant", "content": "Hello?"}]
+    for who, text in lines:
+        h.append({"role": who, "content": text})
+    return h
+
+
+async def test_when_she_hears_a_guess_the_patterns_missed_she_answers_with_the_reversal():
+    state = story.connect(CallState(), "passenger", "her")
+    history = _her_history(("user", "Who was the man?"), ("assistant", "I don't know who you mean."),
+                           ("user", "Oh wait, would that be... me"))
+    call, seen = _her_call({"say": "You tell me.", "he_said_it": True},
+                           {"say": "Yes. You stopped. I raised my hand, and it was for you. I let you go."})
+    turn = await turns.respond(custom("passenger", state), history, call)
+    assert len(seen) == 2 and seen[1].endswith(guards.REVERSAL_NOTE)
+    assert turn.say == "Yes. You stopped. I raised my hand, and it was for you. I let you go."  # not stripped
+
+
+async def test_no_second_call_when_she_hears_no_guess():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "You tell me.", "he_said_it": False})
+    await turns.respond(custom("passenger", state), _her_history(("user", "Who was the man?")), call)
+    assert len(seen) == 1
+
+
+async def test_no_second_call_once_he_has_said_it():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "I know.", "he_said_it": True})
+    await turns.respond(custom("passenger", state), _her_history(("user", "Was it me?")), call)
+    assert len(seen) == 1 and seen[0].endswith(guards.REVERSAL_NOTE)
+
+
+async def test_if_the_second_call_fails_she_keeps_her_first_reply_and_the_guard():
+    state = story.connect(CallState(), "passenger", "her")
+    seen = []
+
+    async def call(system, hist):
+        seen.append(system)
+        return json.dumps({"say": "You stopped walking.", "he_said_it": True}) if len(seen) == 1 else None
+
+    turn = await turns.respond(custom("passenger", state), _her_history(("user", "Who was the man?")), call)
+    assert "You stopped" not in (turn.say or "")  # still before the guess, so the guard removes it
+
+
+async def test_witnesses_ignore_he_said_it():
+    state = story.connect(CallState(), "conductor", "x")
+    call, seen = _her_call({"say": "No.", "he_said_it": True})
+    await turns.respond(custom("conductor", state), [{"role": "assistant", "content": "Conductor speaking."},
+                                                     {"role": "user", "content": "Was it me?"}], call)
+    assert len(seen) == 1
+
+
+# --- the guess is stored in the session, not inferred from her wording ------------
+
+async def test_a_stored_guess_keeps_her_after_the_guess_whatever_she_said():
+    state = story.connect(CallState(), "passenger", "her")
+    c = {**custom("passenger", state), "said_it": "1"}
+    history = _her_history(("user", "Oh, with me?"), ("assistant", "Ye"),  # cut off mid-reversal
+                           ("user", "Why did you let me go?"))
+    call, seen = _her_call({"say": "You had stopped walking. I saw your face at the window."})
+    turn = await turns.respond(c, history, call)
+    assert seen[0].endswith(guards.REVERSAL_NOTE)
+    assert turn.say == "You had stopped walking. I saw your face at the window."  # the guard lets it through
+    assert turn.said_it is True
+
+
+async def test_said_it_is_reported_when_her_judgement_catches_the_guess():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "You tell me.", "he_said_it": True}, {"say": "Yes. I raised my hand for you."})
+    turn = await turns.respond(custom("passenger", state), _her_history(("user", "would that be... me")), call)
+    assert turn.said_it is True
+
+
+async def test_said_it_stays_false_before_the_guess():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "You tell me.", "he_said_it": False})
+    turn = await turns.respond(custom("passenger", state), _her_history(("user", "Who was he?")), call)
+    assert turn.said_it is False
+
+
+def test_her_field_does_not_count_a_mere_mention_of_himself():
+    from app.characters import protocol
+    f = protocol.format_for("passenger")
+    assert "he_said_it" in f and "whether you know him, whether you can hear him" in f
+    assert "ends in me" not in f
+    assert "he_said_it" not in protocol.format_for("conductor")

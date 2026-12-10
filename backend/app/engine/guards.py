@@ -27,7 +27,9 @@ _ADMISSION = re.compile(
     r"|\bi\s+didn'?t\s+(?:come|meet|stay|get off)\b"
     r"|\b(?:was|is)\s+(?:it|that)\s+me\b|\b(?:it|that)\s+was\s+me\b"
     r"|\b(?:i\s+was|i\s+am|i'm|am\s+i|was\s+i)\s+(?:the|that)\s+(?:man|one at the window|one who (?:got on|boarded|left|ran on))\b"
-    r"|\b(?:am|was)\s+i\s+him\b|\bi(?:\s+was|\s+am|'m)\s+him\b|\bwas\s+it\s+i\b",
+    r"|\b(?:am|was)\s+i\s+him\b|\bi(?:\s+was|\s+am|'m)\s+him\b|\bwas\s+it\s+i\b"
+    # "was he... me?", "was the man, me?": only pauses between, so "was he looking at me?" does not match.
+    r"|\b(?:was|is)\s+(?:he|it|that|the\s+man)[\s.,?-]*\bme\b",
     # Not "it's me": "Hello, it's me" is a greeting, and would set off the reversal.
     re.I,
 )
@@ -83,13 +85,13 @@ _NEVER_ATTACH = (
     "Never attach anything from that night to him: no sentence about what he did, where he stood, when he "
     "came or what he saw, even when his question mentions it."
 )
-BEFORE_NOTE = "\n\n## He has not said it\n" + _NEVER_ATTACH
+BEFORE_NOTE = "\n\n## Before he says it\n" + _NEVER_ATTACH
 ASK_NOTE = (
-    "\n\n## He has not said it: ask him now\n" + _NEVER_ATTACH + " He has not come near it. In this reply, "
+    "\n\n## Before he says it: ask him now\n" + _NEVER_ATTACH + " In this reply, "
     "ask him once, in your own words, who he thinks left you there."
 )
 LAST_HINT_NOTE = (
-    "\n\n## He has not said it: one last hint\n"
+    "\n\n## Before he says it: one last hint\n"
     "You have asked him who he thinks left you there, and he still does not know. In this reply, say once "
     "and never again that the man you waited for had his voice. Say nothing else about that night or what "
     "that man did."
@@ -120,8 +122,41 @@ _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 SAFE_LINES = ("You tell me.", "Say what you mean.", "I was on the platform until it left.")
 
 
+# Context rule (first live call): after she asks who it was, a short answer with "me" is a guess,
+# however garbled ("Oh, with me?"). Not "I": the usual answer is "I don't know".
+# Only her questions about who it was, or her "you tell me" to his "who was the man?".
+_SHE_ASKED_WHO = re.compile(r"\bwho\s+(?:do\s+you\s+think\s+)?(?:left|it\s+was|was\s+it|was\s+he|that\s+was|was\s+the\s+man)\b[^.!?]*\?|\byou\s+tell\s+me\b", re.I)
+_SHORT_ME = re.compile(r"\b(?:me|myself)\b", re.I)
+_NOT_A_GUESS = re.compile(
+    r"\b(?:not|no|never|don'?t|didn'?t|know|tell|help|ask|hear|give|show|let|told|call"
+    r"|excuse|pardon|beats|sorry|forgive|believe|trust|leave|love|miss|remember)\b", re.I)
+SHORT_ANSWER_WORDS = 5
+
+# Once she has given the reversal, the rest of the call treats him as having said it. Her own words
+# mark it, so later turns need no second detector call (passenger.md v12, staged knowledge).
+_SHE_GAVE_THE_REVERSAL = re.compile(
+    r"\b(?:it|hand|that)\s+was\s+for\s+you\b|\bi\s+let\s+you\s+go\b|\braised\s+(?:my|the)\s+hand[^.!?]*\bfor\s+you\b", re.I)
+
+
+def _guessed_in_context(prev_her: str, his: str) -> bool:
+    words = his.split()
+    return (bool(_SHE_ASKED_WHO.search(prev_her)) and 0 < len(words) <= SHORT_ANSWER_WORDS
+            and bool(_SHORT_ME.search(his)) and not _NOT_A_GUESS.search(his))
+
+
 def caller_has_admitted(history: list[dict[str, str]]) -> bool:
-    return any(m["role"] == "user" and _ADMISSION.search(_plain(m["content"])) for m in history)
+    """He has said it: in so many words (fast path), as a short "me" answer to her question, or she has
+    already given him the reversal. Her model's own judgement (turns.respond) covers the rest."""
+    prev_her = ""
+    for m in history:
+        text = _plain(m["content"])
+        if m["role"] == "assistant":
+            if _SHE_GAVE_THE_REVERSAL.search(text):
+                return True
+            prev_her = text
+        elif _ADMISSION.search(text) or _guessed_in_context(prev_her, text):
+            return True
+    return False
 
 
 def says_his_act(text: str) -> bool:
