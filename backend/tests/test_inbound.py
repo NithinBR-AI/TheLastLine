@@ -451,6 +451,28 @@ def test_call_page_and_assets_are_served(client):
     assert client.get("/static/call.css").status_code == 200
 
 
+def test_call_page_tells_a_first_time_caller_what_to_do(client):
+    page = client.get("/call").text
+    how = page.index("How to play")
+    assert how < page.index('id="call-form"')  # read before the code field and the button
+    for words in ("spoken call", "Someone who worked on the train that night.", "say <strong>goodbye</strong>",
+                  "A full call takes about five minutes."):
+        assert words in page
+    assert ">End the call<" in page and ">Hang up<" not in page  # Hang up read as how to leave a character
+    assert 'placeholder="from the Devpost testing instructions"' in page
+
+
+def test_a_link_with_the_code_after_hash_fills_it_in_and_clears_it():
+    js = (inbound.STATIC / "call.js").read_text(encoding="utf-8")
+    assert "location.hash" in js and "history.replaceState" in js
+
+
+def test_the_station_clock_is_the_storys_night_not_the_viewers():
+    # It counted down to the viewer's own midnight ("03:08:25"), which contradicted Elias's "nearly midnight".
+    js = (inbound.STATIC / "call.js").read_text(encoding="utf-8")
+    assert "CLOCK_START_S = 23 * 3600 + 52 * 60" in js and "setHours(24" not in js
+
+
 def test_call_page_never_names_her(client):
     """Story rule: the caller has to bring himself to ask. The board does not label her line."""
     html = client.get("/call").text.lower()

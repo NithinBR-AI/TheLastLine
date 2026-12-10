@@ -10,7 +10,7 @@ A story you play by voice. You call an old telephone exchange on the night it cl
 
 ## Try it live
 
-**[the-last-line-five.vercel.app](https://the-last-line-five.vercel.app)**: open it in Chrome or Edge, use headphones, and allow the microphone. The exchange code is in the Devpost testing instructions.
+**[the-last-line-five.vercel.app](https://the-last-line-five.vercel.app)**: open it in Chrome or Edge, use headphones, and allow the microphone. The exchange code is in the Devpost testing instructions; the link given there fills it in for you. A full call takes about five minutes.
 
 Click **Lift the receiver**. Elias, the operator, answers. Tell him who you want to reach, in your own words. For example:
 
@@ -18,7 +18,7 @@ Click **Lift the receiver**. Elias, the operator, answers. Tell him who you want
 - "Whoever was at the station."
 - "Put me through to her."
 
-You have three lines. When you hang up on someone, you come back to Elias with one line fewer. Talk over anyone you like; they only remember what you let them say.
+You have three lines. Say goodbye to someone and you come back to Elias with one line fewer; **End the call** ends everything. Talk over anyone you like; they only remember what you let them say.
 
 ---
 

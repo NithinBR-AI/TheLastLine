@@ -13,7 +13,7 @@
       <p class="plate">Central Exchange</p>
       <h1>The Last Line</h1>
       <p class="closing">Closes at midnight <span class="sep" aria-hidden="true">&middot;</span>
-        <span id="countdown" aria-label="Time until the exchange closes">--:--:--</span></p>
+        <span id="countdown" aria-label="The station clock">23:52:00</span></p>
     </header>
 
     <!-- Left: the switchboard. Later it is driven by the live call (the visualizer). -->
@@ -62,26 +62,26 @@
 
       <p class="duty">Operator on duty: <strong>Elias</strong></p>
 
+      <div class="howto">
+        <h2 class="section-title">How to play</h2>
+        <ol>
+          <li>Put on headphones. Enter the exchange code, then <strong>Lift the receiver</strong> and allow the microphone.</li>
+          <li>This is a spoken call. Elias, the operator, answers. Tell him out loud who you want to reach, in your own words, for example <em>"Someone who worked on the train that night."</em></li>
+          <li>To leave a line, say <strong>goodbye</strong>: you come back to Elias, one line fewer. <strong>End the call</strong> ends everything.</li>
+        </ol>
+        <p class="hint">You have three lines. She only knows what you tell her. A full call takes about five minutes.</p>
+      </div>
+
       <form id="call-form" autocomplete="off" novalidate>
         <label for="code">Exchange code</label>
-        <input id="code" name="code" type="password" required maxlength="128">
+        <input id="code" name="code" type="password" required maxlength="128" placeholder="from the Devpost testing instructions">
         <div class="buttons">
           <button id="call" type="submit">Lift the receiver</button>
-          <button id="hangup" type="button" disabled>Hang up</button>
+          <button id="hangup" type="button" disabled>End the call</button>
         </div>
       </form>
 
       <p id="status" class="ticket" role="status" aria-live="polite">The line is quiet.</p>
-
-      <div class="howto">
-        <h2 class="section-title">How it works</h2>
-        <ol>
-          <li>Tell the operator who you are trying to reach.</li>
-          <li>You have three lines.</li>
-          <li>She only knows what you tell her.</li>
-        </ol>
-        <p class="hint">Use headphones and allow the microphone when your browser asks.</p>
-      </div>
     </section>
 
     <footer class="colophon">

@@ -69,7 +69,7 @@ If a live test fails, read the reply before changing a limit. It may be a real r
 ### Before you start
 
 1. Open **https://the-last-line-five.vercel.app** in **Chrome or Edge**. Use headphones, or the characters will hear themselves.
-2. Enter the exchange code and click **Lift the receiver**. Allow the microphone when asked.
+2. Enter the exchange code (or open the page as `/call#<code>`, which fills it in) and click **Lift the receiver**. Allow the microphone when asked. To leave a character, say goodbye; **End the call** ends the whole call.
 3. Speak normally and wait for each reply. Each call uses Twilio credit, so keep test calls short and purposeful.
 4. Note the time when you start, so the call can be found in the logs.
 5. To check a call against a script afterwards, set `LOG_TRANSCRIPTS=true` on Vercel and redeploy. Every line you say and every reply then appears in the Vercel logs as `transcript call=… character=… caller=… reply=…`. **Set it back to `false` before anyone else calls**, so nobody's words are kept.

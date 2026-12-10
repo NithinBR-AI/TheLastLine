@@ -15,17 +15,28 @@
   let device = null;
   let activeCall = null;
 
-  // --- the exchange closes at midnight, local time ---------------------------
+  // A link like /call#<code> fills in the exchange code (the Devpost testing link). The part after # is
+  // never sent to the server, so the code stays out of logs; it is also cleared from the address bar.
+  if (location.hash.length > 1) {
+    codeInput.value = decodeURIComponent(location.hash.slice(1).replace(/^code=/, ""));
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+
+  // --- the station clock: the story's night, not the viewer's -------------------
+  // It reads 23:52 when the page opens and runs in real seconds, so a five-minute call ends near
+  // midnight, as Elias says, in every time zone. It stops at midnight.
 
   function pad(n) { return String(n).padStart(2, "0"); }
 
+  const CLOCK_START_S = 23 * 3600 + 52 * 60;
+  const MIDNIGHT_S = 24 * 3600;
+  const opened = Date.now();
+
   function tick() {
-    const now = new Date();
-    const midnight = new Date(now);
-    midnight.setHours(24, 0, 0, 0);
-    const left = Math.max(0, Math.floor((midnight - now) / 1000));
-    countdown.textContent = pad(Math.floor(left / 3600)) + ":" + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60);
-    closing.classList.toggle("near", left < 600);
+    const now = Math.min(MIDNIGHT_S, CLOCK_START_S + Math.floor((Date.now() - opened) / 1000));
+    const shown = now % MIDNIGHT_S;
+    countdown.textContent = pad(Math.floor(shown / 3600)) + ":" + pad(Math.floor(shown / 60) % 60) + ":" + pad(shown % 60);
+    closing.classList.toggle("near", MIDNIGHT_S - now < 180);
   }
   tick();
   setInterval(tick, 1000);
@@ -134,7 +145,7 @@
       activeCall = await openLine(codeInput.value.trim());
       activeCall.on("accept", function () {
         setState("connected");
-        setStatus("You are on the line.");
+        setStatus("You are on the line. Speak to the operator.");
       });
       // The server tells the page who is on the line as each session starts (Twilio Call Message Events).
       activeCall.on("messageReceived", function (message) { onSwitchboard(message && message.content); });

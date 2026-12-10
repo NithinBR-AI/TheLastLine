@@ -247,7 +247,7 @@ h1 {
 /* --- desk --- */
 
 .prologue {
-  margin: 0 0 1.25rem;
+  margin: 0 0 0.9rem;
   text-align: center;
   font-style: italic;
   color: var(--soft);
@@ -255,8 +255,9 @@ h1 {
 .prologue .line {
   margin: 0.35rem 0;
   opacity: 0;
-  animation: speak 1.4s ease-out forwards;
-  animation-delay: calc(1.4s + var(--i) * 1.7s);
+  /* Fast enough that a judge glancing at the page sees the whole hook: all four lines in about 3.9 s. */
+  animation: speak 0.9s ease-out forwards;
+  animation-delay: calc(0.3s + var(--i) * 0.9s);
 }
 .prologue .last {
   margin-top: 0.9rem;
@@ -267,7 +268,7 @@ h1 {
   text-shadow: 0 0 14px rgba(242, 169, 59, 0.35);
 }
 
-.duty { text-align: center; margin: 0 0 1.1rem; color: var(--soft); }
+.duty { text-align: center; margin: 0 0 0.9rem; color: var(--soft); }
 .state-connected .duty strong { color: var(--amber); }
 
 label {
@@ -328,15 +329,22 @@ button:disabled { opacity: 0.35; cursor: default; }
   transform: rotate(-0.4deg);
 }
 
+/* How to play sits above the code field, kept compact so Lift the receiver stays on a laptop screen. */
 .howto {
-  margin-top: 1.5rem;
-  padding-top: 1.1rem;
+  margin: 0 0 1.1rem;
+  padding: 0.8rem 0 0;
   border-top: 1px solid #3d2f20;
+  font-size: 0.92rem;
+  line-height: 1.4;
 }
+.howto .section-title { margin-top: 0; }
 .howto ol { margin: 0; padding-left: 1.3rem; color: var(--soft); }
-.howto li { margin: 0.2rem 0; }
+.howto li { margin: 0.25rem 0; }
 .howto li::marker { color: var(--brass); }
-.hint { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--muted); }
+.howto strong { color: var(--paper); font-weight: 600; }
+.howto em { color: var(--paper); }
+.hint { margin: 0.6rem 0 0; font-size: 0.9rem; color: var(--soft); }
+input::placeholder { color: var(--muted); font-style: italic; }
 
 /* --- colophon --- */
 
