@@ -8,7 +8,7 @@ from app.engine.llm import Completion
 
 def test_load_prompt_returns_the_marked_block_only(bench):
     p = bench.load_prompt()
-    assert p.startswith("You are the Passenger")
+    assert p.startswith("You are the woman who stayed on the platform")
     assert "PROMPT START" not in p and "Change log" not in p
 
 

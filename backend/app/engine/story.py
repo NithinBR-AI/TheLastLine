@@ -101,8 +101,16 @@ def elias_context(state: CallState) -> str:
 
 
 def witness_context(state: CallState) -> str:
-    """What a connected character is told: only what the operator said when putting the call through."""
-    asked = state.connections[-1].asked if state.connections else ""
+    """What a connected character is told: only what the operator said when putting the call through.
+
+    She is never given the caller's words: with them she read the note back and described
+    herself in them ("you asked for the woman who stayed behind"), despite prompt rules (passenger.md v8, v9).
+    """
+    last = state.connections[-1] if state.connections else None
+    if last and last.to == "passenger":
+        # Nothing worth reciting: in v10 she read "someone is on the line for you" back once.
+        return "The phone rang, and you answered it."
+    asked = last.asked if last else ""
     if asked:
         return f'The operator told you: someone is on the line asking for "{asked}".'
     return "The operator told you: someone is on the line for you."
@@ -112,13 +120,28 @@ def context_for(key: str, state: CallState) -> str:
     return elias_context(state) if key == OPERATOR else witness_context(state)
 
 
+_DARK = {1: "That line's gone dark.", 2: "Another line gone dark.", 3: "That's the last line dark."}
+
+
 def greeting_for(key: str, state: CallState) -> str:
-    """First words of a session. Elias's greeting changes when the caller comes back."""
+    """First words of a session. Elias's greeting changes when the caller comes back.
+
+    Fixed text, not the model, so the story's turning points always land (premise v2):
+    after two connections that were not to her, Elias hints the caller already knows who he
+    wants; the last line closes the night.
+    """
     if key != OPERATOR or not state.returning_from:
         return CHARACTERS[key].greeting
+    dark = _DARK.get(state.lines_used, _DARK[1])
+    left = _COUNT[state.lines_left]
+    asked_for_her = any(c.to == "passenger" for c in state.connections)
+    if state.returning_from == "passenger":
+        return f"{dark} Nearly midnight." + (f" You have {left} left." if state.lines_left else "")
     if state.lines_left == 0:
-        return "You're back on the exchange. That was your last line."
-    return f"You're back on the exchange. You have {_COUNT[state.lines_left]} left."
+        return f"{dark} Nearly midnight." + ("" if asked_for_her else " You never did ask for her.")
+    if state.lines_used == 2 and not asked_for_her:
+        return f"{dark} You have {left} left. People who call on the last night usually already know who they want."
+    return f"{dark} You have {left} left."
 
 
 @dataclass(frozen=True)

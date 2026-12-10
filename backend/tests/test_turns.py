@@ -104,12 +104,13 @@ async def test_witness_cannot_connect_anyone():
     assert t == turns.Turn("No.")
 
 
-async def test_witness_prompt_carries_only_the_operators_words():
+async def test_her_prompt_carries_none_of_the_callers_words():
+    # She read the caller's request back (v10), so her note is a neutral line (premise v2).
     seen = []
     state = story.connect(story.connect(CallState(), "conductor", "the train"), "passenger", "her")
     await turns.respond(custom("passenger", state), history(), model({"say": "x"}, seen))
     system = seen[0][0]
-    assert 'asking for "her"' in system
+    assert "The phone rang, and you answered it." in system and 'asking for "her"' not in system
     assert '"hang_up"' in system and '"connect"' not in system
 
 

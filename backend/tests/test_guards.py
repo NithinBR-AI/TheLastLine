@@ -22,10 +22,28 @@ def test_admissions_are_recognised(line):
 
 
 @pytest.mark.parametrize("line", [
+    # Premise v2: he may only work it out, so a guess counts.
+    "Was it me?",
+    "Was that me?",
+    "Is it me?",
+    "It was me.",
+    "Am I the man?",
+    "I was the man at the window.",
+    "Was I the one at the window?",
+    "Am I him?",
+    "I'm him, aren't I?",
+])
+def test_guesses_count_as_saying_it(line):
+    assert guards.caller_has_admitted([{"role": "user", "content": line}])
+
+
+@pytest.mark.parametrize("line", [
     "Why didn't you come?",
     "I was there. You weren't.",
     "Stop acting like I did something.",
     "You ruined my life by staying.",
+    "Hello, it's me.",  # a greeting, not a guess
+    "Who was the man at the window?",
 ])
 def test_non_admissions_are_not_counted(line):
     assert not guards.caller_has_admitted([{"role": "user", "content": line}])
@@ -48,6 +66,17 @@ def test_her_own_words_never_count_as_his_admission():
     "You're the one who boarded.",
     "You are the one who left.",
     "You were the one on the train.",
+    # premise v2 leaks
+    "It was you.",
+    "Was it you?",
+    "You were the man at the window.",
+    "I saw your face at the window.",
+    "The message was for you.",
+    "It was for the one who got on the train.",
+    # v3-run leaks the backstop must catch
+    "You tell me. You were the one who stopped.",
+    "I watched the entrance. You came late, and you stopped.",
+    "You were the one who didn't come down the platform to me.",
 ])
 def test_replies_that_say_his_act_are_caught(line):
     assert guards.says_his_act(line)
@@ -74,6 +103,119 @@ def test_asking_who_is_calling_is_caught(line):
 @pytest.mark.parametrize("line", ["I know who you are.", "Who did you think would answer?", "You know who I am."])
 def test_other_who_questions_are_allowed(line):
     assert not guards.asks_who_is_calling(line)
+
+
+def _h(*pairs):
+    return [{"role": r, "content": c} for r, c in pairs]
+
+
+def test_before_he_says_it_she_gets_only_the_before_note():
+    notes = guards.her_stage_note(_h(("assistant", "Hello?"), ("user", "Who was the man at the window?")))
+    assert notes == guards.BEFORE_NOTE
+
+
+def test_a_guess_unlocks_the_reversal():
+    notes = guards.her_stage_note(_h(("assistant", "Hello?"), ("user", "Was it me?")))
+    assert notes == guards.REVERSAL_NOTE and "it was for him" in notes and "bare yes" in notes
+    assert "Never attach" not in notes  # the before-guess rule is gone, not overridden
+
+
+def test_the_ladder_asks_on_his_third_turn_then_hints_two_turns_later():
+    h = _h(("assistant", "Hello?"), ("user", "Hello."), ("assistant", "I'm here."), ("user", "Who left you there?"))
+    assert guards.her_stage_note(h) == guards.BEFORE_NOTE  # two turns: too early to ask
+    h += _h(("assistant", "That is yours to say."), ("user", "I don't know."))
+    assert guards.her_stage_note(h) == guards.ASK_NOTE  # third turn without a guess
+    h += _h(("assistant", "Who do you think left me there?"), ("user", "Just tell me."))
+    assert guards.her_stage_note(h) == guards.BEFORE_NOTE  # one turn after she asked
+    h += _h(("assistant", "You haven't said it yet."), ("user", "I really don't know."))
+    assert guards.her_stage_note(h) == guards.LAST_HINT_NOTE  # two turns after
+    h += _h(("assistant", "The man I waited for had your voice."), ("user", "What?"))
+    assert guards.her_stage_note(h) == guards.BEFORE_NOTE  # only once
+
+
+def test_a_question_she_asked_early_on_her_own_still_starts_the_hint_count():
+    h = _h(("assistant", "Who do you think left me there?"), ("user", "No idea."), ("assistant", "I'm here."), ("user", "Still no."))
+    assert guards.her_stage_note(h) == guards.LAST_HINT_NOTE
+
+
+def test_the_last_hint_note_does_not_forbid_the_hint():
+    # v6: the before-guess rule sent alongside the hint won; 0 of 2 runs gave it.
+    assert "Never attach" not in guards.LAST_HINT_NOTE and "had his voice" in guards.LAST_HINT_NOTE
+
+
+def test_after_the_guess_the_reversal_replaces_the_last_hint():
+    h = _h(("assistant", "Who do you think left me there?"), ("user", "I don't know."), ("user", "Was it me?"))
+    assert guards.her_stage_note(h) == guards.REVERSAL_NOTE
+
+
+def _calls(turns: int, asked_after: int | None, guessed_on: int | None):
+    h = [{"role": "assistant", "content": "Hello?"}]
+    for n in range(1, turns + 1):
+        h.append({"role": "user", "content": "Was it me?" if n == guessed_on else "I don't know."})
+        asks = asked_after is not None and n == asked_after
+        h.append({"role": "assistant", "content": "Who do you think left me there?" if asks else "I'm here."})
+    return h[:-1]  # her next reply is the one being prepared
+
+
+@pytest.mark.parametrize("turns", range(1, 9))
+@pytest.mark.parametrize("asked_after", [None, 1, 2, 3, 4, 5])
+@pytest.mark.parametrize("guessed_on", [None, 1, 3, 6])
+def test_she_always_gets_exactly_one_stage_note(turns, asked_after, guessed_on):
+    note = guards.her_stage_note(_calls(turns, asked_after, guessed_on))
+    assert note in guards.STAGE_NOTES
+    assert note.count("\n## ") == 1  # one section, never two glued together
+
+
+def test_the_stage_notes_are_distinct_and_each_has_one_heading():
+    assert len(set(guards.STAGE_NOTES)) == 4
+    assert all(n.count("\n## ") == 1 for n in guards.STAGE_NOTES)
+
+
+def test_the_staged_facts_are_not_in_her_prompt_file():
+    from app.characters import registry
+    p = registry.prompt_text("passenger").lower()
+    for fact in ("he stopped", "it was for him", "entrance late", "face at the window"):
+        assert fact not in p, fact
+
+
+async def test_her_turn_carries_the_stage_note():
+    custom, history = her(["Was it me?"])
+    call, calls = scripted("Yes. I saw you stop. I raised my hand, and it was for you.")
+    await turns.respond(custom, history, call)
+    assert calls[0].endswith(guards.REVERSAL_NOTE)
+
+
+async def test_witnesses_never_get_her_stage_notes():
+    state = story.connect(story.CallState(), "conductor", "x")
+    custom = {"character": "conductor", "state": state.to_param()}
+    call, calls = scripted("No.")
+    await turns.respond(custom, [{"role": "assistant", "content": "Conductor speaking."}, {"role": "user", "content": "Was it me?"}], call)
+    assert not any(n.strip() in calls[0] for n in guards.STAGE_NOTES)
+
+
+@pytest.mark.parametrize("line", [
+    "You stood at the window.",
+    "You were the only one I waited for.",
+    "You stood at the entrance until the last doors closed.",
+    "Then you walked away.",
+    "You saw my face.",
+])
+def test_the_broad_backstop_catches_that_night_attached_to_him(line):
+    assert guards.says_his_act(line)
+
+
+@pytest.mark.parametrize("line", [
+    "You said you didn't know.",
+    "You asked the operator for me.",
+    "You called late.",
+    "Were you told who it was meant for?",
+    "You were told about the message?",
+    "You didn't say it.",
+    "You know my voice.",
+    "Who do you think left me there?",
+])
+def test_the_broad_backstop_leaves_this_call_alone(line):
+    assert not guards.says_his_act(line)
 
 
 def test_rules_apply_only_when_they_should():

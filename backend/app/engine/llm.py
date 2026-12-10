@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from openai import OpenAI
 
 _THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL)
+# Em or en dashes, or a hyphen standing alone between spaces, with any run of them. Not "22-47" or "well-lit".
+_DASH = r"(?:[\u2014\u2013]|(?<!\S)-(?!\S))"
+_DASH_RUN = re.compile(r"\s*" + _DASH + r"(?:\s|" + _DASH + r")*")
 
 _client: OpenAI | None = None
 
@@ -35,8 +38,10 @@ def _get_client() -> OpenAI:
             base_url=os.environ["MANTLE_BASE_URL"],
             api_key=os.environ["MANTLE_API_KEY"],
             default_headers={"openai-project": "default"},
-            timeout=60.0,
-            max_retries=0,
+            # Per request (and per read while streaming), so a hung call fails fast enough for
+            # the one retry to fit inside the relay's whole-turn deadline (TURN_DEADLINE_S, 8 s).
+            timeout=5.0,
+            max_retries=0,  # the SDK's own retries would multiply the timeout; turns.py retries instead
         )
     return _client
 
@@ -52,7 +57,9 @@ def speakable(text: str) -> str:
     P0 showed occasional `*emphasis*` and stray line breaks, which a speech
     engine would read out or pause on.
     """
-    return " ".join(text.replace("*", "").split())
+    # Dashes: speech engines read them oddly or skip the pause; a comma is spoken cleanly.
+    text = _DASH_RUN.sub(", ", text.replace("*", ""))
+    return " ".join(text.split())
 
 
 def complete(

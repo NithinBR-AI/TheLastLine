@@ -99,19 +99,54 @@ def test_elias_context_with_no_lines_left_offers_no_next_line():
 
 
 def test_a_connected_character_hears_only_the_operators_words():
-    s = story.connect(story.connect(CallState(), "conductor", "the train"), "passenger", "the person who asked to be marked absent")
+    s = story.connect(story.connect(CallState(), "conductor", "the train"), "stationmaster", "someone at the station")
     ctx = story.witness_context(s)
-    assert ctx == 'The operator told you: someone is on the line asking for "the person who asked to be marked absent".'
+    assert ctx == 'The operator told you: someone is on the line asking for "someone at the station".'
     assert "conductor" not in ctx and "train" not in ctx
+
+
+def test_she_is_given_none_of_the_callers_words():
+    s = story.connect(CallState(), "passenger", "the woman who stayed behind")
+    assert story.witness_context(s) == "The phone rang, and you answered it."
 
 
 def test_greetings():
     assert story.greeting_for("conductor", CallState()) == "Conductor speaking."
-    assert story.greeting_for("elias", CallState()).startswith("Exchange.")
+    assert story.greeting_for("elias", CallState()).startswith("Central exchange.")
     back = story.returned(story.connect(CallState(), "conductor", "x"), "conductor")
-    assert story.greeting_for("elias", back) == "You're back on the exchange. You have two lines left."
-    last = CallState(lines_used=3, connections=[Connection("conductor", "a")] * 3, returning_from="passenger")
-    assert story.greeting_for("elias", last) == "You're back on the exchange. That was your last line."
+    assert story.greeting_for("elias", back) == "That line's gone dark. You have two lines left."
+
+
+def _back(path: list[str]) -> CallState:
+    """The state as the caller returns to Elias after connecting to each of `path` in turn."""
+    s = CallState()
+    for to in path:
+        s = story.connect(s, to, "x")
+    return story.returned(s, path[-1])
+
+
+def test_after_two_witnesses_elias_hints_the_caller_already_knows():
+    line = story.greeting_for("elias", _back(["conductor", "stationmaster"]))
+    assert line == ("Another line gone dark. You have one line left. "
+                    "People who call on the last night usually already know who they want.")
+
+
+def test_the_observation_is_not_made_once_he_has_asked_for_her():
+    line = story.greeting_for("elias", _back(["passenger", "conductor"]))
+    assert line == "Another line gone dark. You have one line left."
+
+
+def test_coming_back_from_her_the_night_closes():
+    assert story.greeting_for("elias", _back(["passenger"])) == "That line's gone dark. Nearly midnight. You have two lines left."
+    assert story.greeting_for("elias", _back(["conductor", "stationmaster", "passenger"])) == (
+        "That's the last line dark. Nearly midnight.")
+
+
+def test_three_lines_and_never_her():
+    line = story.greeting_for("elias", _back(["conductor", "stationmaster", "conductor"]))
+    assert line == "That's the last line dark. Nearly midnight. You never did ask for her."
+    line = story.greeting_for("elias", _back(["passenger", "stationmaster", "conductor"]))
+    assert line == "That's the last line dark. Nearly midnight."
 
 
 def test_next_session_follows_the_handoff():

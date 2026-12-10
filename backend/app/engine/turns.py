@@ -90,6 +90,8 @@ def time_limit_handoff(custom: dict[str, str]) -> dict:
 async def respond(custom: dict[str, str], history: list[dict[str, str]], model_call: ModelCall) -> Turn:
     key, state = session_parts(custom)
     system = registry.system_prompt(key, story.context_for(key, state))
+    if key == "passenger":
+        system += guards.her_stage_note(history)  # what she may know depends on what he has said
     reply = None
     for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
         reply = parse_reply(await model_call(system, history))

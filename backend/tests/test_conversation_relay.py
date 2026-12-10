@@ -41,8 +41,9 @@ class Harness:
     async def pause(self, seconds):
         self.pauses.append(seconds)
 
-    def session(self, greeting="Exchange."):
+    def session(self, greeting="Exchange.", **extra):
         return RelaySession(
+            **extra,
             send=self.send,
             respond=self.respond,
             greeting=lambda custom: greeting,
@@ -114,6 +115,38 @@ async def test_failed_or_empty_reply_uses_the_fallback_line():
     await s.handle(prompt("two"))
     await s.wait_idle()
     assert [m["token"] for m in h.sent] == ["FALLBACK", "FALLBACK"]
+
+
+async def test_a_turn_past_the_deadline_gets_the_fallback_line():
+    # Story probe 12: a hung model call left 61.7 s of silence. The caller hears the fallback instead.
+    h = Harness(turns=[T("too late")], delay=0.2)
+    s = h.session(turn_deadline_s=0.05)
+    await s.handle(prompt("hello"))
+    await s.wait_idle()
+    assert [m["token"] for m in h.sent] == ["FALLBACK"]
+    assert s.history[-1] == {"role": "assistant", "content": "FALLBACK"}
+
+
+async def test_a_turn_inside_the_deadline_is_unaffected():
+    h = Harness(turns=[T("in time")], delay=0.01)
+    s = h.session(turn_deadline_s=1.0)
+    await s.handle(prompt("hello"))
+    await s.wait_idle()
+    assert [m["token"] for m in h.sent] == ["in time"]
+
+
+def test_the_default_deadline_and_client_keep_silence_short(monkeypatch):
+    from app.engine import llm
+    from app.voice import conversation_relay
+
+    assert conversation_relay.TURN_DEADLINE_S <= 10
+    monkeypatch.setenv("MANTLE_BASE_URL", "https://example.invalid/v1")
+    monkeypatch.setenv("MANTLE_API_KEY", "test")
+    monkeypatch.setattr(llm, "_client", None)
+    client = llm._get_client()
+    # Two attempts (one retry) must fit inside the turn deadline; the SDK must not retry on its own.
+    assert client.max_retries == 0
+    assert 2 * client.timeout <= conversation_relay.TURN_DEADLINE_S + 2
 
 
 async def test_a_newer_prompt_supersedes_a_reply_in_progress():

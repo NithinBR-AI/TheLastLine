@@ -30,6 +30,10 @@ Respond = Callable[[dict[str, str], list[dict[str, str]]], Awaitable[TurnLike]]
 
 SECONDS_PER_CHAR = 0.07  # rough speaking pace, to let a last line play before ending the session
 MAX_SPEECH_WAIT = 6.0
+# Longest silence a caller gets before the fallback line, for the whole turn: model call, the
+# empty-reply retry and her guard's retry together. Story probe 12: one call hung for 61.7 s.
+# Normal replies take 0.5 to 3.3 s.
+TURN_DEADLINE_S = 8.0
 
 
 def speech_seconds(text: str) -> float:
@@ -48,7 +52,9 @@ class RelaySession:
         closing_line: str,
         clock: Callable[[], float] = time.monotonic,
         pause: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        turn_deadline_s: float = TURN_DEADLINE_S,
     ) -> None:
+        self._turn_deadline_s = turn_deadline_s
         self._send = send
         self._respond = respond
         self._greeting = greeting
@@ -99,8 +105,11 @@ class RelaySession:
 
     async def _answer(self, generation: int) -> None:
         try:
-            turn = await self._respond(dict(self.custom), list(self.history))
+            turn = await asyncio.wait_for(self._respond(dict(self.custom), list(self.history)), self._turn_deadline_s)
             say, handoff = turn.say, turn.handoff
+        except asyncio.TimeoutError:
+            logger.warning("turn over %.0fs call=%s; fallback line", self._turn_deadline_s, self.call_sid)
+            say, handoff = None, None
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - one bad turn must not end the call

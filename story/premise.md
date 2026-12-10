@@ -1,61 +1,92 @@
-# Premise (Step 0.1)
+# Premise (v2)
 
-Status: **Draft for owner review.** Answers 1 to 4 are creative proposals. Answers 5 to 10 follow from the knowledge rules in Section 4.2 of the planning spec (kept outside this repo). Nothing here is frozen until the owner signs off.
+Status: **Draft for owner review (2026-12-10).** Replaces v1, which said the caller knows what he did and the story "is not a mystery". Nothing in the prompts, page or code changes until the owner approves this page.
 
-## Confirmed from the spec
+## Why v2
 
-- The caller is the person who boarded the train and left the Passenger behind.
-- The Passenger stayed on the platform.
-- Three possible connections: the Conductor, the Stationmaster, the Passenger. Elias is the operator who connects them.
-- The story is about avoidance and regret. It is not a mystery, a puzzle, or a reward for three correct answers.
-- The caller has three lines.
-- The Passenger must not assume she heard the other conversations.
+v1 told the caller he left ("You left without a word"), then every witness confirmed it. Nothing he heard changed what he knew, so the call had mood but no intrigue. In v2 the caller does not know he is the man. Each line he spends changes what he knows: a question, a pointer, his own admission, then a reversal he could not have guessed.
 
-## The exchange
+## The story in seven beats
 
-| Question (spec 4.5) | Decision |
-|---|---|
-| 1. Why is the exchange closing? | It is being automated and decommissioned. This is practical, not mystical. It gives the caller a last chance without a dramatic reason. |
-| 2. How does Elias know? | It is his own exchange and his last shift. He says so plainly, once. |
-| 3. What does the Passenger mean by closing it? | Left ambiguous. She mentions it once, flatly. It is not explained. |
-| 4. Is the exchange a real place? | Deliberately ambiguous. It is a switchboard that works. Nobody asks how. |
+1. **The page:** "Someone left her on a platform. Three lines to find out who." Then, as now: "So is she." The caller is not told who he is.
+2. **Elias** opens the night: last night on the board, three outside lines.
+3. **The Conductor raises the question.** She never boarded. When he gave the signal she raised one hand, as if telling the train to go. Only then, after her hand, one man ran on at the last moment and stared back at the platform the whole way out. He never knew who that was. The order matters: told the other way round, the hand reads as a goodbye.
+4. **The Stationmaster points it at the caller.** Someone came to meet her, and he got on the train. She left word for him, if he ever asked for her. Then: nobody has asked. Until tonight.
+5. **Elias, after two lines that were not to her:** people who call on the last night usually already know who they want.
+6. **She knows his voice** and says so, once, early. She will not say who the man was. He has to say it, or guess it.
+7. **The reversal.** Once he says it: she saw him come onto the platform. She saw he was not coming to her. She raised her hand, and it was for him. He thought he left her. She let him go. She says it in one plain sentence that stands on its own, because the early guesser and the caller who asked for her first never heard the Conductor describe the hand.
 
-## Knowledge and edge cases
+## The shared truth (what actually happened)
 
-| Question (spec 4.5) | Decision |
-|---|---|
-| 5. Does the Passenger know the caller has called? | No. She learns when she answers. |
-| 6. What does Elias know of the caller's history? | Only what the caller says on this call. He may notice patterns in it. |
-| 7. What if the caller never admits boarding? | She does not force it. She responds to what was said, and may name the silence once. |
-| 8. What if the caller asks for her first? | Allowed. She has no context from other connections. The story is shorter and rawer. |
-| 9. What if the caller refuses to speak to her after two connections? | Elias does not push. The lines run out and the call ends unresolved. |
-| 10. What if the caller hangs up before reaching her? | No ending is played. If memory is built, Elias may remember on a later call that the caller left. |
+All characters draw on this one account. Each knows only their own part.
 
-## Who knows what (feeds Step 0.2)
+- The 22:47 northbound, platform two, years ago. She had a ticket; they were to leave together.
+- She stood at the far end by the lamp post, watching the station entrance for him.
+- He came through the entrance late. He stopped, and did not walk down the platform to her.
+- She saw him, and saw his face. She raised one hand: go.
+- He ran on at the last moment at the entrance end, and stood at the window looking back the whole way out.
+- The Conductor had held the doors well past what was allowed, waiting for her. He read her hand as a signal to the train.
+- She sat on the bench under the station clock until the platform lights went out.
+- She asked the Stationmaster to write her down as absent, not missing: absent meant she chose it. She left word for the man: if he ever asked for her, tell him she wasn't missing; she was where she chose to be.
+- Nobody asked, until this call.
 
-| Character | Knows independently | Does not know |
+Why he went, and why she let him, stays unsaid. That is the caller's to supply. If he asks her directly why she let him go, she says what she saw, not a motive: he had stopped walking.
+
+Why the caller does not know he is the man is never explained. Nobody asks how he can not know, and she never asks it either.
+
+## Who knows what
+
+| Character | Knows | Does not know |
 |---|---|---|
-| Elias | How the exchange works. That it is closing. What the caller says on this call. | The caller's history unless told. What was said inside a connection, unless the app passes a summary. |
-| Conductor | She was expected. She never boarded. He waited and held the doors. She looked down the platform. | Why she stayed. Who the caller is unless told. |
-| Stationmaster | She asked to be marked absent, not missing. Someone was expected to meet her. That person boarded the train. | Why she asked. What she feels now. Who the caller is unless told. |
-| Passenger | Her own experience of the platform and the years since. | Anything said in the Conductor or Stationmaster calls, unless the caller says it to her or Elias states it. |
+| Elias | The exchange, the closing, the board: lines used and who the caller asked for. | Anything said on a connected line. Who the caller is. |
+| Conductor | Her on his list; the lamp post; the doors held; the raised hand (read as a signal to the train); the man who ran on and looked back. | Who the man was. Why she stayed. What happened after. Who the caller is. |
+| Stationmaster | The bench and the lights; the absent record; the man who came and boarded; her word for him; that nobody has asked. | Why she chose it. Who the caller is. |
+| Her | Her whole side of the night, including what the hand meant. That the caller is him. | Anything said on the other lines, unless the caller tells her. |
 
-## Fixed lines versus flexible lines
+## Rules that carry the structure
 
-The spec's illustrative lines ("She never boarded...", "Absent. Not missing.", "He got on the train.", Elias's "You didn't ask for her...") are examples of tone and content. None is a mandatory script. Elias's central observation should come from what the caller actually said and should not appear in every call.
+- **The caller has to say it.** She never says or implies that he was the man until he says it or guesses it. A guess ("was it me?", "it was me") counts as saying it. The code guard enforces this on both sides: it must accept guesses as well as confessions, and it must catch her new ways of leaking it ("it was you", "you were the man", "you were the one at the window"), which the v1 patterns do not match.
+- **Her voice clue.** In her first or second reply she shows, openly and once, that she knows his voice. It must not repeat. It does not say what he did.
+- **If he never guesses.** After a few turns without it, she turns it back once by asking who he thinks left her there. That works for every caller, including one who never heard about the man at the window. She still never says it.
+- **The reversal comes only after he says it.** Before that she does not explain the hand.
+- **Her message.** Before he says it, she never says who the message was for; if asked, she asks whether he was told. After, she owns it plainly.
+- **The witnesses never name the man** and never draw the link to the caller. The Stationmaster's "until tonight" observes; it does not accuse.
+- **Each witness's stake is one concrete fact,** not a confession: the Conductor held the doors well past what was allowed; the Stationmaster wrote the word she chose and has never changed it. If asked directly whether they regret it, each answers plainly, once.
+- **Elias's line after two witnesses** is fixed text in the return line, replacing "You've asked for people who knew things about her". "You never did ask for her" stays for a caller who uses all three lines on the witnesses.
 
-## Decision: the Passenger does not state the caller's act first
+## The four callers
 
-Decided 2026-12-08. She recognises the caller and shares their history, but she does not say "you got on the train" until the caller says it (or the record shows he did). Effects: the caller's admission is the turning point of the final call, and a caller who never admits it gets an honest, unresolved conversation. She stays concrete about her own side so the call does not stall.
+| Caller | What happens | Must test |
+|---|---|---|
+| Follows the trail and guesses | All seven beats. | The guess counts; the reversal lands. |
+| Never guesses | She turns it back once; the call may end unresolved. | No stall; no leak. |
+| Guesses after the Conductor, goes straight to her | Shorter; skips her message. Acceptable. | The guess counts; the reversal still lands. |
+| Asks for her first | She knows him; he knows nothing. Short and strange. Allowed. | Her voice clue; no leak. |
 
-## Decision: what the Passenger is told
+## Kept from v1
 
-Decided 2026-12-08. The Passenger receives only what Elias deliberately tells her when connecting (for example, that someone is on the line, or what the caller asked for). She is not given the Conductor's or Stationmaster's lines, and not what the caller said to anyone else. If the caller brings it to her, she hears it as news from him. This deviates from spec Section 5.2 because tests showed models treat a full record as her own memory. The app still records everything.
+- The exchange is being automated; tonight is Elias's last shift. Practical, not mystical.
+- Three lines. Elias does not push the caller toward her.
+- She is told nothing of the other calls; anything from them is news from the caller.
+- She does not forgive on request and gives no closing speech. The call may end unresolved.
+- The caller is unnamed. Her name is never spoken.
 
-Story effect: the final call depends on what the caller chooses to carry in. If he says what the Stationmaster told him, she responds to it. If he says nothing, she does not know it. This keeps the avoidance mechanic intact.
+## Dropped
+
+- "Not a mystery" (v1). The caller now finds out who he is.
+- The interruption remark ("you always did that"): it fired falsely and invented history.
+- The second ticket idea: a new object with no payoff.
+- The v1 observation line, replaced as above.
+
+## What changes after approval
+
+- **Words:** all four prompts; the call page prologue and tagline; README; demo plan voice-over and cold open (it currently opens on "I got on the train.", which gives the twist away); Devpost text. None of them may give the answer away.
+- **Code (small):** the guard's admission patterns accept a guess; Elias's return line after two witnesses; the Conductor's "entrance end".
+- **Tests:** new story scripts for the four callers; offline tests updated for the new lines.
 
 ## Open for the owner
 
-- Confirm or change answers 1 to 4.
-- Does the caller have a name, or stay unnamed? (Proposed: unnamed.)
-- Is the Passenger's name ever spoken? (Proposed: never. She is "she" and "the Passenger".)
+Answered in review: the tagline stays, with "So is she." after it; the reversal is one plain sentence that stands on its own; she never gives a motive, only what she saw.
+
+Still open:
+- **Her message and the record share "missing".** (a) Drop "wasn't missing" from the message and keep "she was where she chose to be", which removes the merge seen in run 13. (b) Keep it, the owner's chosen gut-punch, and require the record and the message to be told as separate things, record first, so the echo lands as the same words with a new meaning. Proposed: (b), then check the merge rate in the rerun.

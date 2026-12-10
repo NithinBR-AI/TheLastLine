@@ -30,6 +30,12 @@ def test_speakable_strips_asterisks_and_line_breaks():
     assert speakable("Who is *they*?\n\nI was there.  ") == "Who is they? I was there."
 
 
+def test_speakable_turns_dashes_into_commas():
+    assert speakable("You always did that\u2014cut in.") == "You always did that, cut in."
+    assert speakable("Wait \u2013 no - not yet.") == "Wait, no, not yet."
+    assert speakable("The well-lit 22-47 platform.") == "The well-lit 22-47 platform."
+
+
 def test_speakable_leaves_plain_text_alone():
     assert speakable("Then don't.") == "Then don't."
 

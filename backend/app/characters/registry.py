@@ -32,7 +32,13 @@ class Character:
 
 
 CHARACTERS: dict[str, Character] = {
-    "elias": Character("elias", "Elias", "Exchange. This is Elias. Who are you trying to reach tonight?", "voice_elias"),
+    # The opening sets the scene, the stakes and the limit in one breath (owner-approved wording).
+    "elias": Character(
+        "elias", "Elias",
+        "Central exchange. Last night on the board; they switch us to automatic at midnight. "
+        "You've three outside lines. Who are you trying to reach?",
+        "voice_elias",
+    ),
     "conductor": Character("conductor", "Conductor", "Conductor speaking.", "voice_conductor"),
     "stationmaster": Character("stationmaster", "Stationmaster", "Stationmaster's office.", "voice_stationmaster"),
     "passenger": Character("passenger", "Passenger", "Hello?", "voice_passenger"),

@@ -72,8 +72,13 @@ def test_elias_knows_the_board_but_not_what_happened():
 def test_stationmaster_keeps_the_reveal_until_asked():
     p = registry.prompt_text("stationmaster").lower()
     assert "absent, not missing" in p
-    assert "do not volunteer that the man got on the train" in p
+    assert "## what you do not say first" in p and "do not volunteer this" in p
     assert "he got on the train" in p and "never answer that question with a bare yes or no" in p
+    # Her word for him (premise v2): about "him", kept apart from the record, then "until tonight".
+    assert "he was to be told she wasn't missing; she was where she chose to be" in p
+    assert "the record and the message are two different things" in p
+    assert "nobody has ever asked for her. until tonight" in p
+    assert "do not guess who the caller is" in p
 
 
 def test_nobody_but_her_prompt_speaks_for_her_feelings():
@@ -84,7 +89,9 @@ def test_nobody_but_her_prompt_speaks_for_her_feelings():
 
 def test_labels_and_greetings_are_short_plain_speech():
     for c in registry.CHARACTERS.values():
-        assert 0 < len(c.greeting.split()) <= 12 and "*" not in c.greeting
+        # Elias's opening sets the scene and the three-line limit (owner-approved wording), so it may run longer.
+        limit = 25 if c.is_operator else 12
+        assert 0 < len(c.greeting.split()) <= limit and "*" not in c.greeting
         assert c.voice_setting.startswith("voice_")
 
 
