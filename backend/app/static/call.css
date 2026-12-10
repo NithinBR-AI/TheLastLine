@@ -8,6 +8,7 @@
   --paper: #efe6d2;
   --ink: #2a241c;
   --amber: #f2a93b;
+  --lamp-low: #a8742c;  /* a line waiting before the call: lit, but not burning */
   --ember: #c0392b;
   --soft: #d9cdb6;
   --muted: #a89c86;
@@ -346,7 +347,8 @@ button:disabled { opacity: 0.35; cursor: default; }
 
 /* --- states: idle, ringing, connected, ended --- */
 
-/* Idle: only the last line still glows, and it is failing. */
+/* Idle: three lines waiting, burning low; the last one is failing. */
+.state-idle .bulb { background: var(--lamp-low); box-shadow: 0 0 6px rgba(242, 169, 59, 0.45); }
 .state-idle .lamp[data-line="3"] .bulb { animation: failing 6s infinite; }
 
 /* Ringing: the lamps chase across the board. */
@@ -387,10 +389,11 @@ button:disabled { opacity: 0.35; cursor: default; }
   100% { transform: none; filter: none; }
 }
 
+/* A slight flicker around the idle glow, so it reads as one of three lines, not the only one. */
 @keyframes failing {
-  0%, 18%, 22%, 60%, 64%, 100% { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
-  20%, 62% { background: #4a361f; box-shadow: none; }
-  80% { background: #d48f2c; box-shadow: 0 0 6px var(--amber); }
+  0%, 18%, 22%, 60%, 64%, 100% { background: var(--lamp-low); box-shadow: 0 0 6px rgba(242, 169, 59, 0.45); }
+  20%, 62% { background: #5a4024; box-shadow: none; }
+  80% { background: #c98a2e; box-shadow: 0 0 8px rgba(242, 169, 59, 0.55); }
 }
 
 @keyframes chase {
@@ -418,5 +421,5 @@ button:disabled { opacity: 0.35; cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .prologue .line { opacity: 1; }
-  .state-idle .lamp[data-line="3"] .bulb { background: var(--amber); box-shadow: 0 0 10px var(--amber); }
+  .state-idle .bulb { background: var(--lamp-low); box-shadow: 0 0 6px rgba(242, 169, 59, 0.45); }
 }
