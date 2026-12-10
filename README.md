@@ -1,76 +1,101 @@
 # The Last Line
 
-> You left without a word. Now the exchange is closing. Three lines left, and the people who remember that day are still on the line. So is she.
+**Someone left her on a platform. Three lines to find out who.**
 
-A story you play by voice. You call an old telephone exchange on its last night. Elias, the operator, answers. You describe who you want to reach, and he puts you through: to the conductor of the train that left that day, to the stationmaster who stayed behind, or to her. You have three lines.
+A story you play by voice. You call an old telephone exchange on the night it closes. The operator puts you through to the people who remember that night on the platform, one line at a time. Each knows a piece of it. She knows the rest, and she won't say it for you.
 
-The story is about avoidance. You can ask for her at any time; most callers ask for the people who knew things about her instead. She only knows what you tell her.
+**Twilio Voice AI Hackathon, Track 2: The Voice-First NPC** · Built on Twilio Conversation Relay and the Voice JavaScript SDK
 
-**Hackathon:** Twilio Voice AI Hackathon, Track 2: The Voice-First NPC. **Deadline:** 2027-01-25, 17:00 PT.
+---
 
-## Status
+## Try it live
 
-| Part | State |
+**[the-last-line-five.vercel.app](https://the-last-line-five.vercel.app)**: open it in Chrome or Edge, use headphones, and allow the microphone. The exchange code is in the Devpost testing instructions.
+
+Click **Lift the receiver**. Elias, the operator, answers. Tell him who you want to reach, in your own words. For example:
+
+- "Someone who worked on the train that night."
+- "Whoever was at the station."
+- "Put me through to her."
+
+You have three lines. When you hang up on someone, you come back to Elias with one line fewer. Talk over anyone you like; they only remember what you let them say.
+
+---
+
+## What it is
+
+Central exchange, the last night on the board. At midnight they switch it to automatic, and the people on these lines go quiet for good.
+
+| Who | Who they are |
 |---|---|
-| Story premise | Working draft (`story/premise.md`) |
-| Characters | Elias v7, Conductor v2, Stationmaster v2, Passenger v9 (`backend/app/characters/prompts/`) |
-| Routing, three lines, handoffs between characters | Built and tested against the real model |
-| Browser calling (Twilio Voice SDK + Conversation Relay) | Built; not yet tried on a live Twilio call |
-| Hosting | Vercel, checked for Python WebSockets (spike S0) |
-| Voices | Provider defaults; per-character voices not chosen yet |
-| Live call board (visualizer) | Board drawn on the call page; live data not wired yet |
+| **Elias** | The night operator, on his last shift. Calm, precise, sparing with words. He connects you, keeps count of your lines, and notices what kind of call this is becoming. |
+| **The Conductor** | Ran the 22:47 northbound out of platform two. A practical man who has not forgotten what he saw. |
+| **The Stationmaster** | Kept the records that night. Methodical; does what people ask of him. |
+| **Her** | Stayed on the platform. She only knows what you tell her. |
 
-## How it works
+There is no script to follow. Every call goes differently, depending on who you ask for, how you describe them, and what you say.
 
-1. The caller opens `/call` and clicks **Lift the receiver**. The page gets a short-lived Voice SDK token from `/token` and calls our TwiML App through Twilio.
-2. Twilio requests `/twiml`, which starts a Conversation Relay session for Elias. Conversation Relay turns speech into text and back, and handles turn-taking and interruptions; our server talks to it over a signed WebSocket (`/relay`).
-3. Each caller turn goes to the character's prompt on the model. The model replies in a fixed JSON shape (what to say, and whether to connect or hang up), which the app acts on.
-4. When Elias connects someone, the session ends with a handoff. Twilio requests `/twiml/after`, which starts the next character's session with their own greeting and voice. When they hang up, the caller returns to Elias with one line fewer.
-5. The call's state (lines used, who was asked for, in the caller's words) travels with the call inside those handoffs, so no database is needed and any server instance can take any session. Anything read back in is validated.
+## Why it's a voice-first NPC
 
-Rules the story depends on are enforced in code, not only in prompts: the line count, who can be connected, and two of her rules (she never says what the caller did before he says it, and never asks who is calling).
+- **She hears only you.** She is told nothing of your other calls. Anything you learned from the others reaches her only if you say it.
+- **Interruptions change memory.** Cut someone off and the app keeps only the part you actually heard (Conversation Relay's `utteranceUntilInterrupt`).
+- **The rules hold under pressure.** The things the story depends on are enforced in code, not left to the model: the line count, who can be connected, and what she will and won't say.
+- **Short, spoken replies.** Every character speaks in one to three sentences, with no stage directions, and a hard limit keeps silences under 8 seconds.
 
-Every Twilio request and WebSocket handshake is checked against Twilio's signature. Calling stays off until an access code is set.
+## Twilio features
 
-## Repository layout
+| Feature | Where the caller feels it |
+|---|---|
+| **Voice JavaScript SDK** (2.19.1) | The call runs in the browser; no phone number needed |
+| **Access Tokens** with a Voice grant | Each visitor gets a 10-minute token that can only place this call |
+| **TwiML App** | Points Twilio at the story when the browser dials |
+| **Conversation Relay**, one session per character | The switchboard: each connection is a new line and a new person |
+| **Welcome greeting** | Each character's first words, including Elias's opening |
+| **Per-session voice** | Each session sets its own text-to-speech voice, so each character can sound like a different person |
+| **Interruptions** (`utteranceUntilInterrupt`) | Talk over someone and they remember only what you heard |
+| **Non-interruptible lines** | "Putting you through" can't be talked over; the line clicks through |
+| **Session end with handoff data**, `<Connect action>` | Hanging up returns you to the exchange, one line fewer |
+| **Custom parameters** (`<Parameter>`) | Each new session knows who is on the line and what has happened so far |
+| **Reconnect** (`application_reconnect`) | The call survives the host dropping a socket |
+| **Webhook signature validation** | Every request and WebSocket handshake must come from Twilio |
+
+## How a call works
 
 ```
-backend/
-  app/
-    main.py                FastAPI app
-    config.py              Settings from environment variables
-    api/inbound.py         /call, /token, /twiml, /twiml/after, /relay
-    api/diagnostics.py     Host checks from spike S0 (off by default)
-    characters/
-      prompts/             One prompt per character, with version history
-      registry.py          Characters, greetings, voice settings
-      protocol.py          The reply format the app expects from the model
-    engine/
-      llm.py               The single adapter for the model (AWS Bedrock Mantle)
-      turns.py             One conversation turn: ask, read the reply, decide
-      story.py             Lines, connections, handoffs between sessions
-      guards.py            Story rules enforced in code
-    voice/
-      conversation_relay.py  One Conversation Relay session
-      twiml.py             TwiML returned to Twilio
-    security/twilio_validation.py  Twilio signature checks
-    static/                The call page (call.html, call.js, call.css)
-    static_files.py        Static files that browsers re-check on every load
-  scripts/                 Model benchmark (P0) and host probe (S0)
-  tests/                   pytest, offline and live
-docs/testing.md            What the tests cover and how live tests decide
-story/
-  premise.md               Premise and story decisions
-  test-transcripts/        The three caller scenarios used to test her
+Browser (call page)
+  └─ Voice SDK ──► Twilio ──► TwiML App ──► /twiml
+                                              └─ <Connect><ConversationRelay>  (Elias)
+                                                   ⇅ signed WebSocket /relay
+                                                   ⇅ model (one JSON reply per turn)
+                                              └─ session ends with a handoff
+                                    /twiml/after ◄─┘
+                                      └─ next session: the Conductor, the Stationmaster or her
+                                           └─ hang up ──► back to Elias, one line fewer
 ```
 
-## Stack
+1. The page gets a short-lived token from `/token` and places the call through the TwiML App.
+2. `/twiml` starts a Conversation Relay session for Elias. Conversation Relay handles speech to text, text to speech, turn-taking and interruptions; our server talks to it over a signed WebSocket.
+3. Each caller turn goes to that character's prompt on the model, which replies in a fixed JSON shape: what to say, and whether to connect or hang up.
+4. When Elias connects someone, the session ends with a handoff. Twilio requests `/twiml/after`, which starts the next character's session with their own greeting and voice.
+5. The call's state (lines used, who was asked for, in the caller's own words) travels inside those handoffs and the TwiML parameters. There is no database, and any server instance can take any session. Everything read back in is validated and clamped.
 
-- **Voice:** Twilio Programmable Voice, Conversation Relay, Voice JavaScript SDK 2.19.1 in the browser
-- **Backend:** Python 3.12, FastAPI
-- **Model:** `mistral.mistral-large-3-675b-instruct` on AWS Bedrock Mantle (OpenAI-compatible), chosen from 18 models screened for first-token latency and rule-following
-- **State:** carried with the call; no database
-- **Hosting:** Vercel, one Python function in US East
+## Model
+
+`mistral.mistral-large-3-675b-instruct` on [AWS Bedrock Mantle](https://aws.amazon.com/bedrock/), an OpenAI-compatible endpoint. Chosen from 18 models screened for first-token latency and rule-following. It is called in JSON mode: without it, 0 of 4 replies were valid JSON; with it, 4 of 4.
+
+Every call goes through one adapter (`app/engine/llm.py`). A turn has an 8-second deadline covering the model call and any retry; past it, the caller hears a short line from the character instead of silence.
+
+## Key design decisions
+
+- **A browser call, not a phone number.** Anyone can play from a web page, free and from anywhere, with no number to dial and no international rates. The Voice SDK carries the same Conversation Relay call a phone would.
+- **One Conversation Relay session per character.** Vercel cuts a WebSocket at about 4.5 minutes, so a whole call cannot live on one. Each connection is its own session, which is also what the switchboard is in the story. A session past 3.5 minutes is closed by the character, in character.
+- **State travels with the call.** Handoff data and TwiML parameters carry it, so the story needs no database.
+- **Fixed lines where the story turns.** The moments the story depends on are written in code, not left to the model.
+- **Less context, not more rules.** When a character kept saying something it should not, the fix that held was to stop giving it that information until the right moment.
+
+## Testing
+
+563 offline tests run in GitHub Actions on every push. Live tests check character behaviour against the real model. Scripted full calls are read as transcripts before any story change ships. See [`docs/testing.md`](docs/testing.md).
 
 ## Setup
 
@@ -91,9 +116,23 @@ Fill in `backend/.env`; every variable is described in `.env.example`. Never com
   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` (Console home page)
   - `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET` (a Standard API key)
   - `TWILIO_TWIML_APP_SID` (a TwiML App whose Voice Request URL is `https://<your-host>/twiml`, method POST)
-  - `CALL_ACCESS_CODE` (callers enter it on `/call`; empty means calling is off)
+  - `CALL_ACCESS_CODE` (callers enter it on the call page; empty means calling is off)
+  - `TTS_PROVIDER` and `VOICE_ELIAS`, `VOICE_CONDUCTOR`, `VOICE_STATIONMASTER`, `VOICE_PASSENGER` (see [Voices](#voices); empty uses the provider's default voice)
 
-## Common tasks
+### Voices
+
+Each character's Conversation Relay session sets its own ElevenLabs voice. The value is `<voice ID>-v4`: the ID picks the voice, and `-v4` picks the ElevenLabs v4 model, which Twilio recommends for its low latency. Voice IDs come from the ElevenLabs voice search on Twilio's [voice configuration page](https://www.twilio.com/docs/voice/conversationrelay/voice-configuration).
+
+| Character | Voice | Variable and value |
+|---|---|---|
+| Elias | Daniel: British, steady broadcaster | `VOICE_ELIAS=onwK4e9ZLuTAKqWW03F9-v4` |
+| The Conductor | George: British, warm | `VOICE_CONDUCTOR=JBFqnCBsd6RMkjVDRZzb-v4` |
+| The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO-v4` |
+| Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku-v4` |
+
+With `TTS_PROVIDER=ElevenLabs`. If a voice does not change on a call, drop `-v4` and use the plain ID.
+
+### Common tasks
 
 Run from `backend/`.
 
@@ -103,17 +142,75 @@ RUN_LIVE=1 python -m pytest -q -m live    # character behaviour on the real mode
 uvicorn app.main:app --reload             # local server: /health, /call
 ```
 
-On Windows PowerShell set `$env:RUN_LIVE="1"` first. See `docs/testing.md` for what each layer covers. The offline tests run in GitHub Actions (`.github/workflows/tests.yml`).
+On Windows PowerShell set `$env:RUN_LIVE="1"` first.
 
-## Deploy (Vercel)
+### Deploy (Vercel)
 
 1. Import this repository in Vercel and set **Root Directory** to `backend`. `backend/vercel.json` sets the region and time limit.
 2. Add the environment variables above under **Settings > Environment Variables**, then redeploy.
 3. Point the TwiML App's Voice Request URL at `https://<project>.vercel.app/twiml`.
 4. Open `https://<project>.vercel.app/call`. Use the production domain; deployment-specific URLs are behind Vercel's login.
 
-On the Hobby plan a WebSocket is cut off at about 4.5 minutes. Each conversation is its own Conversation Relay session, and a session longer than 3.5 minutes (`MAX_SESSION_SECONDS`) is closed by the app with a line from the character before the host would cut it.
+## Repository layout
+
+```
+backend/
+  app/
+    main.py                FastAPI app
+    config.py              Settings from environment variables
+    api/inbound.py         /call, /token, /twiml, /twiml/after, /relay
+    api/diagnostics.py     Host checks from spike S0 (off by default)
+    characters/
+      prompts/             One prompt per character, with version history
+      registry.py          Characters, greetings, voice settings
+      protocol.py          The reply format the app expects from the model
+    engine/
+      llm.py               The single adapter for the model (AWS Bedrock Mantle)
+      turns.py             One conversation turn: ask, read the reply, decide
+      story.py             Lines, connections, handoffs, fixed lines
+      guards.py            Story rules enforced in code
+    voice/
+      conversation_relay.py  One Conversation Relay session
+      twiml.py             TwiML returned to Twilio
+    security/twilio_validation.py  Twilio signature checks
+    static/                The call page (call.html, call.js, call.css)
+    static_files.py        Static files that browsers re-check on every load
+  scripts/                 Model benchmark and host probe
+  tests/                   pytest, offline and live
+docs/testing.md            What the tests cover and how live tests decide
+story/premise.md           The story and its decisions (spoilers)
+```
 
 ## License
 
 MIT. See `LICENSE`.
+
+---
+
+<details>
+<summary><strong>How the story works (spoilers: play it first)</strong></summary>
+
+<br>
+
+**The caller is the man.** He boarded the train and left her on the platform, though nothing tells him so. The call is built so that he works it out himself.
+
+**Three turns, one per line:**
+
+1. **The Conductor raises the question.** She never boarded. She raised one hand as the train left. One man ran on last and stood at the window looking back the whole way out. He never knew who that was.
+2. **The Stationmaster points it at the caller.** Someone came to meet her and got on the train. She left word for him, if he ever asked for her: she wasn't missing; she was where she chose to be. Then: nobody has ever asked for her. Until tonight.
+3. **She makes him say it, then turns it round.** She knows his voice. She won't say who the man was. Once he says it, or only asks whether it was him, she tells him what he didn't know: she saw him stop, and the raised hand was for him. He thought he left her. She let him go.
+
+After two lines spent on the others, Elias says that people who call on the last night usually already know who they want.
+
+**What holds it together, in code:**
+
+- **Staged knowledge.** Before he guesses, her prompt holds only her side of the night. What he did, and the reversal, are added by the app only once he has said it or guessed it (`guards.her_stage_note`). Earlier versions gave her everything up front, and she leaked it in phrasings no rule anticipated.
+- **One stage note per turn.** Before the guess, ask, last hint, after the guess: exactly one, each written to stand alone. A test checks every combination of guess and turn count.
+- **A hint ladder for a caller who never guesses.** Her voice; then, on his third turn, who does he think left her there; two turns later, one last hint that the man she waited for had his voice.
+- **A guard on her replies.** Before he says it, a sentence that tells him what he did is retried once with a correction, then removed. A guess ("was it me?") counts as saying it.
+- **Fixed lines.** Elias's return lines, including the observation after two lines, are written in code so they always land.
+- **Her context is a neutral line.** She is never given the caller's words to Elias, because she read them back.
+
+The full premise and every decision behind it: [`story/premise.md`](story/premise.md). Each prompt keeps a change log with the transcript evidence for every version.
+
+</details>
