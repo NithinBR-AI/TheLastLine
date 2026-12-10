@@ -198,7 +198,7 @@ async def test_when_she_hears_a_guess_the_patterns_missed_she_answers_with_the_r
     call, seen = _her_call({"say": "You tell me.", "he_said_it": True},
                            {"say": "Yes. You stopped. I raised my hand, and it was for you. I let you go."})
     turn = await turns.respond(custom("passenger", state), history, call)
-    assert len(seen) == 2 and seen[1].endswith(guards.REVERSAL_NOTE)
+    assert len(seen) == 2 and any(seen[1].endswith(n) for n in guards.REVERSAL_NOTES)
     assert turn.say == "Yes. You stopped. I raised my hand, and it was for you. I let you go."  # not stripped
 
 
@@ -209,11 +209,58 @@ async def test_no_second_call_when_she_hears_no_guess():
     assert len(seen) == 1
 
 
-async def test_no_second_call_once_he_has_said_it():
+async def test_once_he_has_said_it_her_judgement_is_not_asked_again():
     state = story.connect(CallState(), "passenger", "her")
-    call, seen = _her_call({"say": "I know.", "he_said_it": True})
+    call, seen = _her_call({"say": "Yes. You stopped. I raised my hand, and it was for you.", "he_said_it": True})
     await turns.respond(custom("passenger", state), _her_history(("user", "Was it me?")), call)
-    assert len(seen) == 1 and seen[0].endswith(guards.REVERSAL_NOTE)
+    assert len(seen) == 1 and any(seen[0].endswith(n) for n in guards.REVERSAL_NOTES)
+
+
+# --- safety nets after the guess (v9 run) ------------------------------------------
+
+async def test_if_her_first_reply_after_the_guess_does_not_tell_him_she_is_asked_again():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "I know your voice."},
+                           {"say": "Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go."})
+    turn = await turns.respond(custom("passenger", state), _her_history(("user", "Was that me?")), call)
+    assert len(seen) == 2 and seen[1].endswith(guards.TELL_HIM_NOW)
+    assert turn.say.startswith("Yes. You stopped at the entrance.")
+
+
+async def test_once_she_has_told_him_there_is_no_reversal_retry():
+    state = story.connect(CallState(), "passenger", "her")
+    h = _her_history(("user", "Was it me?"), ("assistant", "Yes. I raised my hand, and it was for you."),
+                     ("user", "Why did you let me go?"))
+    call, seen = _her_call({"say": "You stopped and stood there."})
+    await turns.respond(custom("passenger", state), h, call)
+    assert len(seen) == 1
+
+
+async def test_a_bare_goodbye_as_her_last_words_is_asked_again():
+    state = story.connect(CallState(), "passenger", "her")
+    h = _her_history(("user", "Was it me?"), ("assistant", "Yes. I raised my hand, and it was for you."),
+                     ("user", "Why?"), ("assistant", "You had stopped."), ("user", "I'm sorry."))
+    call, seen = _her_call({"say": "Goodbye.", "hang_up": True},
+                           {"say": "I sat under the clock until the lights went out. Then I went home. Goodbye.", "hang_up": False})
+    turn = await turns.respond(custom("passenger", state), h, call)
+    assert seen[1].endswith(guards.LAST_LINE_NOW)
+    assert turn.say.startswith("I sat under the clock") and turn.handoff and turn.handoff["reason"] == "hang_up"
+
+
+async def test_a_goodbye_with_an_image_is_kept():
+    state = story.connect(CallState(), "passenger", "her")
+    h = _her_history(("user", "Was it me?"), ("assistant", "Yes. I raised my hand, and it was for you."), ("user", "I'm sorry."))
+    call, seen = _her_call({"say": "I saw your face at the window. Goodbye.", "hang_up": True})
+    turn = await turns.respond(custom("passenger", state), h, call)
+    assert len(seen) == 1 and turn.say == "I saw your face at the window. Goodbye."
+
+
+async def test_elias_names_the_line_he_actually_used():
+    state = story.connect(CallState(), "conductor", "x")
+    call, seen = _her_call({"say": "First line to her.", "connect": "passenger"})
+    turn = await turns.respond(custom("elias", state), [{"role": "assistant", "content": "x"},
+                                                        {"role": "user", "content": "Put me through to her."}], call)
+    assert turn.say == "Second line to her."
 
 
 async def test_if_the_second_call_fails_she_keeps_her_first_reply_and_the_guard():
@@ -245,7 +292,7 @@ async def test_a_stored_guess_keeps_her_after_the_guess_whatever_she_said():
                            ("user", "Why did you let me go?"))
     call, seen = _her_call({"say": "You had stopped walking. I saw your face at the window."})
     turn = await turns.respond(c, history, call)
-    assert seen[0].endswith(guards.REVERSAL_NOTE)
+    assert any(seen[0].endswith(n) for n in guards.REVERSAL_NOTES)
     assert turn.say == "You had stopped walking. I saw your face at the window."  # the guard lets it through
     assert turn.said_it is True
 

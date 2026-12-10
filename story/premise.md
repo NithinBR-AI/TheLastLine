@@ -30,7 +30,7 @@ All characters draw on this one account. Each knows only their own part.
 - She asked the Stationmaster to write her down as absent, not missing: absent meant she chose it. She left word for the man: if he ever asked for her, tell him she wasn't missing; she was where she chose to be.
 - Nobody asked, until this call.
 
-Why he went, and why she let him, stays unsaid. That is the caller's to supply. If he asks her directly why she let him go, she says what she saw, not a motive: he had stopped walking.
+Why he went, and why she let him, stays unsaid. That is the caller's to supply. If he asks her directly why she let him go, she says it once, as what she saw: he stopped at the entrance and stood there, and she would not wave over a man who had to stop and think about it (owner decision, 2026-12-10). Afterwards she went home, and has lived her life since.
 
 Why the caller does not know he is the man is never explained. Nobody asks how he can not know, and she never asks it either.
 

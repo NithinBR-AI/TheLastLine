@@ -220,7 +220,7 @@ def test_after_a_hang_up_elias_welcomes_the_caller_back(env, client):
     env()
     state = story.returned(story.connect(story.CallState(), "conductor", "x"), "conductor")
     relay = relay_of(after(client, story.handoff("elias", state, "hang_up")).text)
-    assert relay.get("welcomeGreeting") == "That line's gone dark. You have two lines left."
+    assert relay.get("welcomeGreeting") == "That line's gone dark. Forty years I've put people through. Never once heard how it ended. You have two lines left."
     assert params_of(relay)["character"] == "elias"
 
 

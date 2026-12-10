@@ -98,7 +98,7 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
     if key == "passenger":
         admitted = custom.get("said_it") == "1" or guards.caller_has_admitted(history)
         # What she may know depends on what he has said.
-        system = base + (guards.REVERSAL_NOTE if admitted else guards.her_stage_note(history))
+        system = base + (guards.reversal_note(history) if admitted else guards.her_stage_note(history))
     reply = None
     for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
         reply = parse_reply(await model_call(system, history))
@@ -112,7 +112,8 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
             asked = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
             connected = story.connect(state, reply.connect, asked)
             if connected is not None:
-                return Turn(reply.say or None, story.handoff(reply.connect, connected, "connect"))
+                say = story.true_line_words(reply.say, connected.lines_used) if reply.say else None
+                return Turn(say or None, story.handoff(reply.connect, connected, "connect"))
             if state.lines_left <= 0:
                 return Turn(NO_LINES_LINE)
             logger.warning("elias asked to connect to unknown destination %r", reply.connect)
@@ -124,7 +125,7 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
         # The code missed his guess but she heard it (speech recognition garbles it). Ask again with
         # what she may now tell him; that reply is allowed to say what he did.
         logger.info("guess heard by her, not by the patterns; asking again with the reversal")
-        system = base + guards.REVERSAL_NOTE
+        system = base + guards.reversal_note(history, now=True)
         again = parse_reply(await model_call(system, history))
         if again is not None and again.say:
             reply, admitted = again, True
@@ -146,6 +147,20 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
                 turn_number = sum(1 for m in history if m["role"] == "user")
                 still = broken_now(reply.say)
                 reply = ParsedReply(say=guards.strip_broken(reply.say, still, turn_number), hang_up=reply.hang_up)
+
+    if key == "passenger" and admitted and reply.say and not guards.she_has_told_him(history) \
+            and not guards.tells_him(reply.say):
+        # Safety net (v9 run 15): he has said it, and this reply would not tell him. Ask once more.
+        logger.info("reversal missing after the guess; asking again")
+        again = parse_reply(await model_call(system + guards.TELL_HIM_NOW, history))
+        if again is not None and again.say and guards.tells_him(again.say) and not broken_now(again.say):
+            reply = again
+
+    if key == "passenger" and reply.hang_up and guards.bare_goodbye(reply.say):
+        # Her last words carry one image, never a bare goodbye (v9 run). Ask once more; keep the hang-up.
+        again = parse_reply(await model_call(system + guards.LAST_LINE_NOW, history))
+        if again is not None and again.say and not guards.bare_goodbye(again.say) and not broken_now(again.say):
+            reply = ParsedReply(say=again.say, hang_up=True)
 
     if reply.hang_up:
         return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"), said_it=admitted)

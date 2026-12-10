@@ -114,7 +114,7 @@ def test_greetings():
     assert story.greeting_for("conductor", CallState()) == "Conductor speaking."
     assert story.greeting_for("elias", CallState()).startswith("Central exchange.")
     back = story.returned(story.connect(CallState(), "conductor", "x"), "conductor")
-    assert story.greeting_for("elias", back) == "That line's gone dark. You have two lines left."
+    assert story.greeting_for("elias", back) == "That line's gone dark. Forty years I've put people through. Never once heard how it ended. You have two lines left."
 
 
 def _back(path: list[str]) -> CallState:
@@ -137,7 +137,7 @@ def test_the_observation_is_not_made_once_he_has_asked_for_her():
 
 
 def test_coming_back_from_her_the_night_closes():
-    assert story.greeting_for("elias", _back(["passenger"])) == "That line's gone dark. Nearly midnight. You have two lines left."
+    assert story.greeting_for("elias", _back(["passenger"])) == "That line's gone dark. Nearly midnight. Forty years I've put people through. Never once heard how it ended. You have two lines left."
     assert story.greeting_for("elias", _back(["conductor", "stationmaster", "passenger"])) == (
         "That's the last line dark. Nearly midnight.")
 
@@ -172,3 +172,25 @@ def test_state_parameter_stays_small():
     for who in ("conductor", "stationmaster", "passenger"):
         s = story.connect(s, who, "w" * 500)
     assert len(s.to_param()) < 500
+
+
+
+def test_elias_says_his_own_line_on_the_first_return_only():
+    own = story.ELIAS_OWN_LINE
+    assert own in story.greeting_for("elias", _back(["conductor"]))
+    assert own in story.greeting_for("elias", _back(["passenger"]))
+    for path in (["conductor", "stationmaster"], ["conductor", "stationmaster", "passenger"],
+                 ["conductor", "stationmaster", "conductor"]):
+        assert own not in story.greeting_for("elias", _back(path))
+
+
+
+@pytest.mark.parametrize(("say", "used", "right"), [
+    ("First line to her.", 2, "Second line to her."),
+    ("Putting you through on the third line.", 1, "Putting you through on the first line."),
+    ("Last line to her.", 3, "Last line to her."),
+    ("Last line to her.", 2, "Second line to her."),
+    ("Through to the conductor.", 1, "Through to the conductor."),
+])
+def test_elias_line_words_are_corrected(say, used, right):
+    assert story.true_line_words(say, used) == right

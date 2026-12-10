@@ -10,6 +10,7 @@ Everything read back in is validated and clamped, never trusted as-is.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 
 from app.characters.registry import CHARACTERS, OPERATOR, WITNESSES
@@ -121,6 +122,22 @@ def context_for(key: str, state: CallState) -> str:
 
 
 _DARK = {1: "That line's gone dark.", 2: "Another line gone dark.", 3: "That's the last line dark."}
+# Elias's one personal line, on the first return only (owner-approved wording, option a).
+ELIAS_OWN_LINE = "Forty years I've put people through. Never once heard how it ended."
+
+
+_LINE_WORD = re.compile(r"\b(first|second|third|last)(\s+line)\b", re.I)
+
+
+def true_line_words(say: str, lines_used: int) -> str:
+    """Elias names the line he actually used ("First line to her" on the second was seen in the v9 run)."""
+    def fix(m: re.Match) -> str:
+        word = m.group(1)
+        if word.lower() == "last" and lines_used == TOTAL_LINES:
+            return m.group(0)
+        right = _ORDINAL.get(lines_used, word)
+        return (right.capitalize() if word[0].isupper() else right) + m.group(2)
+    return _LINE_WORD.sub(fix, say)
 
 
 def greeting_for(key: str, state: CallState) -> str:
@@ -135,13 +152,14 @@ def greeting_for(key: str, state: CallState) -> str:
     dark = _DARK.get(state.lines_used, _DARK[1])
     left = _COUNT[state.lines_left]
     asked_for_her = any(c.to == "passenger" for c in state.connections)
+    own = f" {ELIAS_OWN_LINE}" if state.lines_used == 1 else ""
     if state.returning_from == "passenger":
-        return f"{dark} Nearly midnight." + (f" You have {left} left." if state.lines_left else "")
+        return f"{dark} Nearly midnight.{own}" + (f" You have {left} left." if state.lines_left else "")
     if state.lines_left == 0:
         return f"{dark} Nearly midnight." + ("" if asked_for_her else " You never did ask for her.")
     if state.lines_used == 2 and not asked_for_her:
         return f"{dark} You have {left} left. People who call on the last night usually already know who they want."
-    return f"{dark} You have {left} left."
+    return f"{dark}{own} You have {left} left."
 
 
 @dataclass(frozen=True)

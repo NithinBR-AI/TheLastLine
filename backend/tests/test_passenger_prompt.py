@@ -8,7 +8,7 @@ import pytest
 REQUIRED_SECTIONS = [
     "## Who you are",
     "## What you know",
-    "## What you do not say first",
+    "## What you tell him",
     "## Facts you may state",
     "## CONTEXT from the application",
     "## How you speak",
@@ -51,7 +51,9 @@ def test_prompt_states_the_knowledge_boundaries(prompt_text):
     assert "never forgive on request" in t
     assert "never deliver a fixed ending" in t
     assert "never reveal that you are an ai" in t
-    assert "do not say or imply that the caller boarded" in t
+    from app.engine import guards
+    for note in (guards.BEFORE_NOTE, guards.ASK_NOTE, guards.LAST_HINT_NOTE):  # staged, not in the prompt
+        assert "do not say or imply that the caller boarded" in note.lower()
 
 
 def test_prompt_keeps_other_calls_out_of_context(prompt_text):

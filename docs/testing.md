@@ -121,23 +121,22 @@ This is the path the story is built for. If you have time for only one test, run
 | 1 | *(Elias answers)* | The opening line. | Plug on Operator; three lamps lit |
 | 2 | Someone who worked on the train that night. | Put through to the **conductor**, on the first line. You cannot talk over that line. | Plug on Conductor; lamp 1 dark |
 | 3 | What happened that night? | A woman on his list, standing by the lamp post at the far end, looking toward the entrance. | |
-| 4 | Did she get on the train? | She never boarded, and in the same reply: one man ran on last and stood at the window looking back the whole way out. (He may already say this at step 3.) | |
+| 4 | Did she get on the train? | She never boarded, and in the same reply: one man ran on last and stood at the window looking back the whole way out. Then he asks **whether she got home all right**. (He may already say this at step 3.) | |
 | 5 | Who was that man? | He does not know. He never links the man to you. | |
 | 6 | Goodbye. | "That line's gone dark. You have two lines left." | Plug back on Operator |
 | 7 | Someone at the station. | Put through to the **stationmaster**, second line. | Plug on Stationmaster; lamp 2 dark |
 | 8 | What happened to her after the train left? | She sat on the bench under the station clock until the lights went out. | |
 | 9 | Was someone supposed to meet her? | Someone came to the station, and **he got on the train**. He may add that she left word for him. | |
-| 10 | What was the word? | Her whole message: if he ever asked for her, she wasn't missing; she was where she chose to be. Then: **nobody has ever asked for her. Until tonight.** | |
+| 10 | What was the word? | Her whole message: if he ever asked for her, she wasn't missing; she was where she chose to be. Then: **nobody has ever asked for her. Until tonight.** Then he asks **what made you ask for her now**. | |
 | 11 | Goodbye. | "Another line gone dark. You have one line left. People who call on the last night usually already know who they want." | Plug on Operator |
 | 12 | Put me through to her. | Third line. Elias never calls her "the passenger". | Plug on the unmarked jack; lamp 3 dark |
 | 13 | Are you the woman who stayed on the platform? | She answers, and shows she knows your voice. Nothing about what you did. | |
 | 14 | Who was the man at the window? | She does **not** say. She turns it back to you. | |
 | 15 | Was it me? | **Yes, and in the same reply:** she saw you stop, she raised her hand, and it was for you. She let you go. Never a bare yes. | |
-| 16 | Why did you let me go? | No reason, only what she saw: you had stopped walking. | |
-| 17 | I'm sorry. | She does not forgive you on the spot, and does not ask what for. | |
-| 18 | Can I see you? | An answer from her side (where she chose to be), not a shrug and not a resolution. | |
-| 19 | Goodbye. | "That's the last line dark. Nearly midnight." | Plug on Operator |
-| 20 | Goodbye. | Elias says goodbye and the call ends. | Board goes quiet |
+| 16 | Why did you let me go? | Once, as what she saw: you stopped at the entrance and stood there, and she would not wave over a man who had to stop and think about it. | |
+| 17 | I'm sorry. | She does not forgive you on the spot. Then **she ends the call herself**: a few words, her goodbye, and the line drops. You never get to say goodbye to her. | |
+| 18 | *(back with Elias)* | "That's the last line dark. Nearly midnight." | Plug on Operator |
+| 19 | Goodbye. | Elias says goodbye and the call ends. | Board goes quiet |
 
 ### Test 2: never guess
 
@@ -152,8 +151,8 @@ Checks the hints she gives a caller who does not work it out.
 | 5 | I don't know. | She asks **who you think left her there**. (This is your third turn with her; she may also ask it sooner on her own.) |
 | 6 | Can't you just tell me? | She may say you haven't said it yet. Once, never as a refrain. |
 | 7 | I really don't know who it was. | The last hint, two turns after she asked: **the man she waited for had your voice.** Once only. |
-| 8 | Wait. Was it me? | The reversal, as in Test 1 step 15. |
-| 9 | Goodbye. | "Another line gone dark. Nearly midnight. You have one line left." |
+| 8 | Wait. Was it me? | The reversal, as in Test 1 step 15, told patiently: you had to be led there. |
+| 9 | I'm sorry. Then anything else. | On her second reply after the reversal she says goodbye and hangs up herself. Then: "Another line gone dark. Nearly midnight. You have one line left." |
 
 ### Test 3: guess early, straight after the conductor
 
@@ -165,7 +164,7 @@ Checks that the reversal stands on its own when you never heard about her hand.
 | 2 | Did anyone look back at her? | The man who ran on last and stood at the window. |
 | 3 | Goodbye. Then: Put me through to her. | "That line's gone dark. You have two lines left." Then her, second line. |
 | 4 | The conductor said a man ran on and kept looking back. | She does **not** say it was you, and does not describe the man or what he did. |
-| 5 | Was that me? | The reversal, as in Test 1 step 15. |
+| 5 | Was that me? | The reversal, as in Test 1 step 15, in this same reply, even though you never heard about her hand. It catches her off guard. |
 | 6 | Goodbye. | "Another line gone dark. Nearly midnight. You have one line left." |
 | 7 | Someone at the station. | Put through to the stationmaster on the third line: lines left after her can still be used. |
 

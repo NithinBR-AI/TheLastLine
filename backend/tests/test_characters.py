@@ -98,3 +98,13 @@ def test_labels_and_greetings_are_short_plain_speech():
 def test_fallback_and_closing_lines_are_plain_speech():
     for line in (registry.FALLBACK_LINE, registry.CLOSING_LINE):
         assert line and "*" not in line and len(line.split()) <= 12
+
+
+
+def test_each_witness_wants_one_thing_from_the_caller():
+    c = registry.prompt_text("conductor").lower()
+    s = registry.prompt_text("stationmaster").lower()
+    assert "whether she got home all right" in c and "never ask it twice" in c
+    assert "what made them ask for her now" in s and "never as an accusation" in s
+    for p in (c, s):
+        assert "never suggest the caller would know" in p or "add nothing" in p
