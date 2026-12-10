@@ -132,7 +132,7 @@ Each character's Conversation Relay session sets its own ElevenLabs voice. The v
 | The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO-v4` |
 | Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku-v4` |
 
-With `TTS_PROVIDER=ElevenLabs`. If a voice does not change on a call, drop `-v4` and use the plain ID.
+With `TTS_PROVIDER=ElevenLabs` and `TTS_LANGUAGE=en-GB` (the default). The language sets the accent of speech output only: ElevenLabs v4 adapts its accent to it, and Conversation Relay's default of `en-US` makes British voices sound American. Speech recognition keeps its default, so callers with any accent are understood. If a voice does not change on a call, drop `-v4` and use the plain ID.
 
 ### Common tasks
 

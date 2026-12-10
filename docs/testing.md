@@ -72,6 +72,7 @@ If a live test fails, read the reply before changing a limit. It may be a real r
 2. Enter the exchange code and click **Lift the receiver**. Allow the microphone when asked.
 3. Speak normally and wait for each reply. Each call uses Twilio credit, so keep test calls short and purposeful.
 4. Note the time when you start, so the call can be found in the logs.
+5. To check a call against a script afterwards, set `LOG_TRANSCRIPTS=true` on Vercel and redeploy. Every line you say and every reply then appears in the Vercel logs as `transcript call=… character=… caller=… reply=…`. **Set it back to `false` before anyone else calls**, so nobody's words are kept.
 
 Watch the board while you listen. Each time a line clicks over, the plug moves to whoever you are talking to (the fourth, unmarked jack is her), and when you are put through, one line lamp goes dark.
 

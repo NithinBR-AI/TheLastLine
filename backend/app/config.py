@@ -25,11 +25,13 @@ class Settings:
     allow_unsigned_local: bool
     max_session_seconds: int
     tts_provider: str
+    tts_language: str
     voice_elias: str
     voice_conductor: str
     voice_stationmaster: str
     voice_passenger: str
     llm_model: str
+    log_transcripts: bool = False
 
     @property
     def browser_calling_configured(self) -> bool:
@@ -60,9 +62,14 @@ def get_settings() -> Settings:
         # S0: Vercel Hobby drops a socket at about 4.5 minutes. Stay well under it.
         max_session_seconds=int(os.environ.get("MAX_SESSION_SECONDS", "210")),
         tts_provider=os.environ.get("TTS_PROVIDER", "ElevenLabs").strip(),
+        # Speech output only; speech recognition keeps Conversation Relay's default (en-US).
+        # Without it, ElevenLabs v4 speaks British voices with an American accent (first live call).
+        tts_language=os.environ.get("TTS_LANGUAGE", "en-GB").strip(),
         voice_elias=os.environ.get("VOICE_ELIAS", "").strip(),
         voice_conductor=os.environ.get("VOICE_CONDUCTOR", "").strip(),
         voice_stationmaster=os.environ.get("VOICE_STATIONMASTER", "").strip(),
         voice_passenger=os.environ.get("VOICE_PASSENGER", "").strip(),
         llm_model=os.environ.get("LLM_MODEL", "mistral.mistral-large-3-675b-instruct").strip(),
+        # Testing only: log what the caller says and every reply. Turn off before judges call.
+        log_transcripts=_flag(os.environ.get("LOG_TRANSCRIPTS")),
     )

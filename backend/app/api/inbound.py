@@ -52,6 +52,7 @@ def session_twiml(request: Request, settings: Settings, session: story.NextSessi
         action_url=str(request.url.replace(path="/twiml/after", query="")),
         greeting=story.greeting_for(session.character, session.state),
         tts_provider=settings.tts_provider,
+        tts_language=settings.tts_language,
         voice=getattr(settings, character.voice_setting),
         parameters={"character": session.character, "state": session.state.to_param()},
     )
@@ -143,7 +144,13 @@ async def relay(ws: WebSocket) -> None:
         return result.text
 
     async def respond(custom: dict[str, str], history: list[dict[str, str]]) -> turns.Turn:
-        return await turns.respond(custom, history, model_call)
+        turn = await turns.respond(custom, history, model_call)
+        if s.log_transcripts:  # testing only (LOG_TRANSCRIPTS); off by default so callers' words are not kept
+            heard = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+            logger.info("transcript call=%s character=%s caller=%r reply=%r handoff=%s",
+                        session.call_sid, custom.get("character"), heard, turn.say,
+                        turn.handoff.get("next") if turn.handoff else None)
+        return turn
 
     session = RelaySession(
         send=send,

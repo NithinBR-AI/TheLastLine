@@ -30,7 +30,7 @@ CONFIGURED = {
     "TWILIO_TWIML_APP_SID": "AP" + "c" * 32,
     "CALL_ACCESS_CODE": "open-sesame",
 }
-OTHER_ENV = ["ALLOW_UNSIGNED_LOCAL", "MAX_SESSION_SECONDS", "TTS_PROVIDER", "VERCEL",
+OTHER_ENV = ["ALLOW_UNSIGNED_LOCAL", "MAX_SESSION_SECONDS", "TTS_PROVIDER", "TTS_LANGUAGE", "LOG_TRANSCRIPTS", "VERCEL",
              "VOICE_ELIAS", "VOICE_CONDUCTOR", "VOICE_STATIONMASTER", "VOICE_PASSENGER"]
 
 
@@ -261,6 +261,49 @@ def setup(character="elias", state=None, call_sid="CA1"):
 
 def say(text):
     return json.dumps({"type": "prompt", "voicePrompt": text, "lang": "en-US", "last": True})
+
+
+def test_speech_is_british_and_recognition_keeps_its_default(env, client):
+    # First live call: British ElevenLabs voices came out American, because the language defaulted to en-US.
+    env()
+    relay = relay_of(client.post("/twiml", data={"CallSid": "CA1"},
+                                 headers={"X-Twilio-Signature": sign("http://testserver/twiml", {"CallSid": "CA1"})}).text)
+    assert relay.get("ttsLanguage") == "en-GB"
+    assert "language" not in relay and "transcriptionLanguage" not in relay
+
+
+def test_speech_language_can_be_changed(env, client):
+    env(TTS_LANGUAGE="en-US")
+    relay = relay_of(client.post("/twiml", data={"CallSid": "CA1"},
+                                 headers={"X-Twilio-Signature": sign("http://testserver/twiml", {"CallSid": "CA1"})}).text)
+    assert relay.get("ttsLanguage") == "en-US"
+
+
+def _transcript_lines(monkeypatch):
+    lines = []
+    monkeypatch.setattr(inbound.logger, "info", lambda msg, *a: lines.append(msg % a) if msg.startswith("transcript") else None)
+    return lines
+
+
+def test_transcripts_are_not_logged_by_default(env, client, fake_model, monkeypatch):
+    env()
+    lines = _transcript_lines(monkeypatch)
+    with open_relay(client) as ws:
+        ws.send_text(setup())
+        ws.send_text(say("My secret words."))
+        ws.receive_text()
+    assert lines == []
+
+
+def test_transcripts_are_logged_when_turned_on(env, client, fake_model, monkeypatch):
+    env(LOG_TRANSCRIPTS="true")
+    lines = _transcript_lines(monkeypatch)
+    with open_relay(client) as ws:
+        ws.send_text(setup())
+        ws.send_text(say("The conductor, please."))
+        ws.receive_text()
+    assert lines == ["transcript call=CA1 character=elias caller='The conductor, please.' "
+                     "reply='Who are you trying to reach?' handoff=None"]
 
 
 def test_each_session_start_moves_the_switchboard(env, client, fake_model, switchboard_sends):
