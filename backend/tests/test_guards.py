@@ -83,6 +83,8 @@ def test_her_own_words_never_count_as_his_admission():
     "I watched the entrance. You came late, and you stopped.",
     "You were the one who didn't come down the platform to me.",
     "I know the voice that didn't come that night.",
+    "The man I raised my hand to as the train pulled away.",
+    "I raised my hand to him.",
 ])
 def test_replies_that_say_his_act_are_caught(line):
     assert guards.says_his_act(line)
@@ -442,3 +444,9 @@ def test_her_prompt_holds_no_before_guess_rules():
     for rule in ("he has to say it", "do not say or imply that the caller", "until the application adds",
                  "you do not explain it", "symbolism", "ask what for", "no required ending"):  # v10 trace: these stopped her telling what the hand meant
         assert rule not in p
+
+
+
+def test_before_the_guess_she_never_denies_what_happened():
+    for note in (guards.BEFORE_NOTE, guards.ASK_NOTE, guards.LAST_HINT_NOTE):
+        assert "Never deny anything that happened that night" in note

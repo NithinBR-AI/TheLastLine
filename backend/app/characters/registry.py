@@ -45,9 +45,9 @@ CHARACTERS: dict[str, Character] = {
 }
 
 # Words and phrases callers say that speech recognition gets wrong (Conversation Relay `hints`).
-# First live call: "Was it me?" arrived as "Oh, with me?", "worked" as "walked", "train" as "track".
+# Live calls: "Was it me?" arrived as "Oh, with me?", "worked" as "walked", "train" as "track", "woman" as "man".
 SPEECH_HINTS = (
-    "Was it me", "Was that me", "Am I the man", "It was me",
+    "Was it me", "Was that me", "Am I the man", "It was me", "woman", "the woman who stayed",
     "conductor", "stationmaster", "operator", "platform", "platform two", "train", "northbound",
     "the man at the window", "lamp post", "marked absent", "worked on the train",
 )

@@ -38,6 +38,7 @@ class Turn:
     say: str | None
     handoff: dict | None = None
     said_it: bool = False  # she now treats him as having said it; the session stores this
+    told: bool = False     # she has now told him the reversal (this turn or before); the session stores this
 
 
 _OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -95,10 +96,15 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
     base = registry.system_prompt(key, story.context_for(key, state))
     system = base
     admitted = False
+    told = False
     if key == "passenger":
         admitted = custom.get("said_it") == "1" or guards.caller_has_admitted(history)
+        # Stored by the session, so talking over her cannot undo it (live call, 23:11).
+        told = custom.get("told") == "1" or guards.she_has_told_him(history)
+        since = int(custom["since_told"]) if custom.get("since_told", "").isdigit() else None
         # What she may know depends on what he has said.
-        system = base + (guards.reversal_note(history) if admitted else guards.her_stage_note(history))
+        system = base + (guards.reversal_note(history, told=told, since=since) if admitted
+                         else guards.her_stage_note(history))
     reply = None
     for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
         reply = parse_reply(await model_call(system, history))
@@ -148,7 +154,7 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
                 still = broken_now(reply.say)
                 reply = ParsedReply(say=guards.strip_broken(reply.say, still, turn_number), hang_up=reply.hang_up)
 
-    if key == "passenger" and admitted and reply.say and not guards.she_has_told_him(history) \
+    if key == "passenger" and admitted and reply.say and not told \
             and not guards.tells_him(reply.say):
         # Safety net (v9 run 15): he has said it, and this reply would not tell him. Ask once more.
         logger.info("reversal missing after the guess; asking again")
@@ -162,6 +168,8 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
         if again is not None and again.say and not guards.bare_goodbye(again.say) and not broken_now(again.say):
             reply = ParsedReply(say=again.say, hang_up=True)
 
+    told_now = key == "passenger" and admitted and (told or guards.tells_him(reply.say))
     if reply.hang_up:
-        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"), said_it=admitted)
-    return Turn(reply.say or None, said_it=admitted)
+        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"),
+                    said_it=admitted, told=told_now)
+    return Turn(reply.say or None, said_it=admitted, told=told_now)

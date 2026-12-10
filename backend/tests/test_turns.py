@@ -317,3 +317,23 @@ def test_her_field_does_not_count_a_mere_mention_of_himself():
     assert "he_said_it" in f and "whether you know him, whether you can hear him" in f
     assert "ends in me" not in f
     assert "he_said_it" not in protocol.format_for("conductor")
+
+
+
+# --- the telling is stored in the session (live call: talking over her undid it) -----
+
+async def test_her_reply_that_tells_him_is_reported_as_told():
+    state = story.connect(CallState(), "passenger", "her")
+    call, seen = _her_call({"say": "Yes. You stopped. I raised my hand, and it was for you."})
+    turn = await turns.respond(custom("passenger", state), _her_history(("user", "Was it me?")), call)
+    assert turn.told is True
+
+
+async def test_a_stored_telling_survives_her_words_being_cut_off():
+    state = story.connect(CallState(), "passenger", "her")
+    c = {**custom("passenger", state), "said_it": "1", "told": "1", "since_told": "1"}
+    h = _her_history(("user", "Was it me?"), ("assistant", "You stopped at the"),  # cut off before "for you"
+                     ("user", "Let me"), ("assistant", "It was"), ("user", "Why did you let me go?"))
+    call, seen = _her_call({"say": "I sat under the clock until the lights went out. Goodbye.", "hang_up": True})
+    turn = await turns.respond(c, h, call)
+    assert len(seen) == 1 and seen[0].endswith(guards.AFTER_NOTE_ENDING)  # no retelling, and she ends it

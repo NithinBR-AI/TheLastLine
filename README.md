@@ -125,16 +125,16 @@ Fill in `backend/.env`; every variable is described in `.env.example`. Never com
 
 ### Voices
 
-Each character's Conversation Relay session sets its own ElevenLabs voice. The value is the plain voice ID, with no model suffix, so ElevenLabs uses its default model for the language (Flash 2.5 for `en-GB`). With the v4 model (`<voice ID>-v4`), the voices did not keep their British accents on a live call. Voice IDs come from the ElevenLabs voice search on Twilio's [voice configuration page](https://www.twilio.com/docs/voice/conversationrelay/voice-configuration).
+Each character's Conversation Relay session sets its own ElevenLabs voice, as `<voice ID>-v4-<stability>_<similarity>`: the ElevenLabs v4 model, which Twilio recommends, with stability 0.6 (steady, unhurried delivery) and similarity 0.85 (close to the original voice). A plain voice ID would use the default model for the language (Flash 2.5 for `en-GB`), which is faster but sounded flatter on a live call. Voice IDs come from the ElevenLabs voice search on Twilio's [voice configuration page](https://www.twilio.com/docs/voice/conversationrelay/voice-configuration).
 
 | Character | Voice | Variable and value |
 |---|---|---|
-| Elias | Daniel: British, steady broadcaster | `VOICE_ELIAS=onwK4e9ZLuTAKqWW03F9` |
-| The Conductor | George: British, warm | `VOICE_CONDUCTOR=JBFqnCBsd6RMkjVDRZzb` |
-| The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO` |
-| Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku` |
+| Elias | Daniel: British, steady broadcaster | `VOICE_ELIAS=onwK4e9ZLuTAKqWW03F9-v4-0.6_0.85` |
+| The Conductor | George: British, warm | `VOICE_CONDUCTOR=JBFqnCBsd6RMkjVDRZzb-v4-0.6_0.85` |
+| The Stationmaster | Old Wizard: older British storyteller | `VOICE_STATIONMASTER=JoYo65swyP8hH6fVMeTO-v4-0.6_0.85` |
+| Her | Lily: British, warm, clear | `VOICE_PASSENGER=pFZP5JQG7iQjIQuC4Bku-v4-0.6_0.85` |
 
-With `TTS_PROVIDER=ElevenLabs` and `TTS_LANGUAGE=en-GB` (the default). The language applies to speech output only and picks the default model; speech recognition keeps its default, so callers with any accent are understood.
+With `TTS_PROVIDER=ElevenLabs` and `TTS_LANGUAGE=en-GB` (the default). The language applies to speech output only, so the v4 voices keep their British accents; speech recognition keeps its default, so callers with any accent are understood. If a voice loses its accent or two voices blur, set that one back to its plain ID, or lower its stability (for example `-v4-0.45_0.85`).
 
 ### Common tasks
 
@@ -201,20 +201,20 @@ MIT. See `LICENSE`.
 
 **Three turns, one per line:**
 
-1. **The Conductor raises the question.** She never boarded. She raised one hand as the train left. One man ran on last and stood at the window looking back the whole way out. He never knew who that was.
-2. **The Stationmaster points it at the caller.** Someone came to meet her and got on the train. She left word for him, if he ever asked for her: she wasn't missing; she was where she chose to be. Then: nobody has ever asked for her. Until tonight.
-3. **She makes him say it, then turns it round.** She knows his voice. She won't say who the man was. Once he says it, or only asks whether it was him, she tells him what he didn't know: she saw him stop, and the raised hand was for him. He thought he left her. She let him go.
+1. **The Conductor raises the question.** She never boarded. She raised one hand as the train left. One man ran on last and stood at the window looking back the whole way out. He never knew who that was. Then he asks the caller whether she got home all right: he held the doors for her, and has wondered ever since.
+2. **The Stationmaster points it at the caller.** Someone came to meet her and got on the train. She left word for him, if he ever asked for her: she wasn't missing; she was where she chose to be. Then: nobody has ever asked for her. Until tonight. And he asks the caller what made them ask for her now.
+3. **She makes him say it, then turns it round.** She knows his voice. She won't say who the man was. Once he says it, or only asks whether it was him, she tells him what he didn't know: she saw him stop, and the raised hand was for him. He thought he left her. She let him go. If he asks why, she says it once: she would not wave over a man who had to stop and think about it. Then she ends the call herself, with one last line of her own. She let him go once; she lets him go again.
 
-After two lines spent on the others, Elias says that people who call on the last night usually already know who they want.
+Elias, the first time the caller comes back to him, says the one thing about himself he ever says: forty years of putting people through, and he has never once heard how it ended. After two lines spent on the others, he says that people who call on the last night usually already know who they want.
 
 **What holds it together, in code:**
 
-- **Staged knowledge.** Before he guesses, her prompt holds only her side of the night. What he did, and the reversal, are added by the app only once he has said it or guessed it (`guards.her_stage_note`). Earlier versions gave her everything up front, and she leaked it in phrasings no rule anticipated.
-- **One stage note per turn.** Before the guess, ask, last hint, after the guess: exactly one, each written to stand alone. A test checks every combination of guess and turn count.
+- **Staged knowledge.** Her prompt holds only her side of the night. What he did, the reversal, and even the rules about not saying it are added by the app, turn by turn, only while they apply (`guards.her_stage_note`). Rules left in her prompt once outweighed the reversal itself, and facts held from the first turn leaked in phrasings no rule anticipated.
+- **One stage note per turn.** Before the guess; ask who left her; the last hint; tell him (coloured by whether he guessed at once or had to be led); after telling him; end the call. Exactly one, each written to stand alone. A test checks every combination of guess and turn count.
 - **A hint ladder for a caller who never guesses.** Her voice; then, on his third turn, who does he think left her there; two turns later, one last hint that the man she waited for had his voice.
 - **Three ways to hear the guess.** Speech recognition garbles the line that matters most ("Was it me?" once arrived as "Oh, with me?"). The app counts a guess when its patterns match, when a short answer with "me" follows her asking who it was, or when her own model, reading the conversation, judges that he has guessed; then it asks her again with the reversal.
-- **A guard on her replies.** Before he says it, a sentence that tells him what he did is retried once with a correction, then removed.
-- **Fixed lines.** Elias's return lines, including the observation after two lines, are written in code so they always land.
+- **A guard on her replies.** Before he says it, a sentence that tells him what he did is retried once with a correction, then removed. After he says it, two safety nets: if her reply does not tell him, or her last words are a bare goodbye, she is asked once more.
+- **Fixed lines.** Elias's return lines, his own line and the observation after two lines are written in code so they always land, and the line number he names when he connects is corrected to the one actually used.
 - **Her context is a neutral line.** She is never given the caller's words to Elias, because she read them back.
 
 The full premise and every decision behind it: [`story/premise.md`](story/premise.md). Each prompt keeps a change log with the transcript evidence for every version.

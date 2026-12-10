@@ -346,3 +346,23 @@ async def test_a_failing_wiring_panel_never_affects_the_call():
     await s.handle(prompt("one"))
     await s.wait_idle()
     assert [m["token"] for m in h.sent] == ["Reply one."]
+
+
+
+@dataclass
+class Told:
+    say: str | None
+    handoff: dict | None = None
+    said_it: bool = True
+    told: bool = True
+
+
+async def test_the_session_counts_her_replies_after_she_told_him():
+    h = Harness(turns=[Told("Yes. It was for you."), Told("Go."), Told("I heard you.")])
+    s = h.session()
+    await s.handle(setup_msg("passenger"))
+    for line in ("Was it me?", "What did your hand mean?", "I'm sorry."):
+        await s.handle(prompt(line))
+        await s.wait_idle()
+    assert [c.get("since_told") for c, _ in h.calls] == [None, "0", "1"]
+    assert h.calls[1][0].get("told") == "1"

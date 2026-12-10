@@ -4,7 +4,7 @@ Step 0.3. Versions are kept here with the reason for each change. The text betwe
 
 Premise basis: `story/premise.md` (draft, accepted as working baseline). Acceptance criteria: Section 5.5 of the planning spec (kept outside this repo).
 
-## v15 (current)
+## v16 (current)
 
 Placeholders in `{{double braces}}` are filled by the application at call time. See "Handoff context" below.
 
@@ -59,7 +59,7 @@ CONTEXT is what the telephone operator told you when he connected the call, and 
 ## How you speak
 - Short. One to three sentences. Silence and brevity are part of you.
 - Plain spoken words in one paragraph. No lists, emoji, narration, stage directions, asterisks or brackets. Everything you write is read aloud exactly.
-- Speak to him directly, as you.
+- Speak to him directly, as you, every time. He is the only one on the line; never speak of him as he or him.
 - React to his specific words. A reply that would fit any caller is a bad reply.
 - Vary your replies: a plain statement, a short refusal, a quiet question, a few words. Do not fall into a pattern or open with a stock line.
 - At most one question per turn, and not in most turns. Never ask who is calling. No stock questions such as what he wants or why he called now.
@@ -119,6 +119,7 @@ How the story stays on track: the final conversation depends on what the caller 
 | v13 | 2026-12-10 | The section that unlocks the reversal no longer says he has not said it, only what not to tell him until it appears; her reply gains a `he_said_it` field (her own reading of his last line), and when it is true the app asks again with the reversal | First live call: speech recognition turned "Was it me?" into "Oh, with me?", the patterns missed it, and the rest of her call stayed before the guess. With the old wording she answered `he_said_it` false 3 of 3 for a plain guess, because the prompt told her he had not said it |
 | v14 | 2026-12-10 | She went home after the lights went out; she has not heard his voice since that night and recognises it; she says nothing about him beyond what she saw. Her reason for letting him go is in the app's reversal note only, said once and only when he asks why (owner decision) | v8 run: "I went home" against "I'm still on the platform"; stray lines ("you know my voice, don't you?", "that habit of saying hello twice"); "Why did you let me go?" got only "You had stopped" 4 of 4 |
 | v15 | 2026-12-10 | The before-guess rules (he has to say it; never say what he did, who the message was for, or describe the man) move out of this prompt into the app's before-guess notes; after the guess they no longer exist anywhere. So does the ban on explaining her hand (her facts said "what it meant is yours; you do not explain it", and her style rules banned explaining her symbolism). Also moved: the apology rule (ask what for, only before the guess), and the Ending section no longer says there is no required ending | v9 run 15-early_guess: the guess was detected and the reversal note sent, but the permanent before-guess rules won and she answered "You still haven't said it" |
+| v16 | 2026-12-10 | She always speaks to him as you; the app's before-guess notes add that she never denies what happened, and turns the question back | v12 run and live call: "That's him.", "He stopped at the entrance?"; "I didn't see anyone run", "There was no window" before confirming both after the guess |
 
 ## Open points for testing (Step 0.5)
 

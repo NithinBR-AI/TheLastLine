@@ -41,6 +41,9 @@ TURN_DEADLINE_S = 8.0
 # Kept only while this session object lives: in the app, a reconnect arrives on a new WebSocket and a
 # new session, so the flag (and the history) start again then.
 SAID_IT = "said_it"
+# Likewise once she has told him the reversal, with her replies since (her ending depends on the count).
+TOLD = "told"
+SINCE_TOLD = "since_told"
 
 
 def speech_seconds(text: str) -> float:
@@ -87,10 +90,10 @@ class RelaySession:
         kind = msg.get("type")
         if kind == "setup":
             self.call_sid = msg.get("callSid")
-            said_it = self.custom.get(SAID_IT)
+            kept = {k: self.custom[k] for k in (SAID_IT, TOLD, SINCE_TOLD) if k in self.custom}
             self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
-            if said_it and msg.get("connectionType") == "reconnect":
-                self.custom[SAID_IT] = said_it  # only if the reconnect reaches this same session (see SAID_IT)
+            if msg.get("connectionType") == "reconnect":
+                self.custom.update(kept)  # only if the reconnect reaches this same session (see SAID_IT)
             reconnect = msg.get("connectionType") == "reconnect"
             self._event(event="reconnect" if reconnect else "session", character=self.custom.get("character"))
             # Conversation Relay speaks the greeting itself (welcomeGreeting); record it as said.
@@ -126,6 +129,11 @@ class RelaySession:
             say, handoff = turn.say, turn.handoff
             if getattr(turn, "said_it", False):
                 self.custom[SAID_IT] = "1"
+            if getattr(turn, "told", False):
+                # Count her replies after the one that told him; the reply that tells him is 0.
+                already = self.custom.get(TOLD) == "1"
+                self.custom[SINCE_TOLD] = str(int(self.custom.get(SINCE_TOLD, "0")) + 1) if already else "0"
+                self.custom[TOLD] = "1"
         except asyncio.TimeoutError:
             logger.warning("turn over %.0fs call=%s; fallback line", self._turn_deadline_s, self.call_sid)
             say, handoff = None, None

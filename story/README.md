@@ -11,9 +11,9 @@ The prompts each carry their own version history:
 
 | Character | File | Version |
 |---|---|---|
-| Elias, the operator | `backend/app/characters/prompts/elias.md` | v9 |
-| The Conductor | `backend/app/characters/prompts/conductor.md` | v5 |
-| The Stationmaster | `backend/app/characters/prompts/stationmaster.md` | v4 |
-| Her | `backend/app/characters/prompts/passenger.md` | v13 |
+| Elias, the operator | `backend/app/characters/prompts/elias.md` | v11 |
+| The Conductor | `backend/app/characters/prompts/conductor.md` | v6 |
+| The Stationmaster | `backend/app/characters/prompts/stationmaster.md` | v5 |
+| Her | `backend/app/characters/prompts/passenger.md` | v16 |
 
 Not written yet: character bibles, and a set of approved lines chosen from test calls.

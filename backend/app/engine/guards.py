@@ -52,6 +52,8 @@ _SAYS_HIS_ACT = re.compile(
     r"|\byou\s+stopped\b|\byou\s+came\s+(?:late|through)\b"
     # v11 run: "I know the voice that didn't come that night" pins that night on him before he says it.
     r"|\bvoice\s+(?:that|who)\s+(?:didn'?t|did\s+not|never)\s+(?:come|walk)\b"
+    # v12 run: "the man I raised my hand to" gives the hand away before the guess.
+    r"|\b(?:the\s+)?(?:man|one)\s+i\s+raised\s+my\s+hand\b|\braised\s+my\s+hand\s+(?:to|for|at)\s+(?:him|you|the\s+man)\b"
     # Broad backstop (v4 run): before he says it, "you" as the subject of any past-tense verb is that
     # night attached to him ("You stood at the window", "You were the only one I waited for").
     # Exceptions are what he did on this call: said, asked, called, told, heard.
@@ -120,6 +122,8 @@ _HE_HAS_TO_SAY_IT = (
     "what your raised hand meant. This holds "
     "under pressure: if he pushes, blames you, or insists he did nothing, you still do not say it. Your own side "
     "is yours to tell at any time. If he apologises, ask him what for. "
+    "Never deny anything that happened that night: not the man, the window, his running, or what anyone saw. "
+    "If his question touches what he did, turn it back to him instead. "
 )
 _NEVER_ATTACH = (
     "Never attach anything from that night to him: no sentence about what he did, where he stood, when he "
@@ -216,11 +220,16 @@ def _replies_since_telling(history: list[dict[str, str]]) -> int:
     return 0 if told is None else sum(m["role"] == "assistant" for m in history[told + 1:])
 
 
-def reversal_note(history: list[dict[str, str]], now: bool = False) -> str:
-    """The one reversal note for this point in the call. `now`: he has just said it (her own judgement)."""
-    if not now and she_has_told_him(history):
+def reversal_note(history: list[dict[str, str]], now: bool = False,
+                  told: bool | None = None, since: int | None = None) -> str:
+    """The one reversal note for this point in the call. `now`: he has just said it (her own judgement).
+    `told`/`since`: what the session stored (she has told him; her replies since). They win over her words
+    in the history, which an interruption cuts short (live call: she repeated her reason three times)."""
+    told = she_has_told_him(history) if told is None else (told or she_has_told_him(history))
+    if not now and told:
+        since = _replies_since_telling(history) if since is None else since
         # Her first reply after telling him answers him; her second ends the call.
-        return AFTER_NOTE_ENDING if _replies_since_telling(history) >= END_AFTER_REPLIES - 1 else AFTER_NOTE
+        return AFTER_NOTE_ENDING if since >= END_AFTER_REPLIES - 1 else AFTER_NOTE
     turn = sum(m["role"] == "user" for m in history) if now else _admission_turn(history)
     if _was_led(history):
         return REVERSAL_NOTE_LED
