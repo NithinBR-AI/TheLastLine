@@ -10,6 +10,8 @@
   const hangupButton = document.getElementById("hangup");
   const statusLine = document.getElementById("status");
   const countdown = document.getElementById("countdown");
+  const wireList = document.getElementById("wire");
+  const wireToggle = document.getElementById("wiring-toggle");
   const closing = countdown.parentElement;
 
   let device = null;
@@ -76,10 +78,64 @@
     if (typeof data === "string") {
       try { data = JSON.parse(data); } catch (e) { return; }
     }
+    if (data && data.type === "wire") { onWire(data); return; }
     if (!data || data.type !== "switchboard" || !Object.prototype.hasOwnProperty.call(JACK, data.character)) return;
     const used = Number(data.linesUsed);
     showConnection(data.character, Number.isInteger(used) && used >= 0 && used <= 3 ? used : 0);
   }
+
+  // --- the wiring: Twilio events on this call, as they happen ----------------------
+  // Browser-side events come from the Voice SDK itself; the rest arrive from the server as Call Message
+  // Events. Nothing in here is what anyone said, or where the story has got to.
+
+  const WHO = { elias: "Elias", conductor: "Conductor", stationmaster: "Stationmaster", passenger: "the unmarked line" };
+  const WHY = { connect: "put through", hang_up: "goodbye", time_limit: "time limit", caller_done: "call finished" };
+  const WIRE_MAX = 60;
+  let sessions = 0;
+
+  function wire(kind, text) {
+    const item = document.createElement("li");
+    [["t", countdown.textContent], ["k", kind], ["x", text]].forEach(function (part) {
+      const span = document.createElement("span");
+      span.className = part[0];
+      span.textContent = part[1];
+      item.appendChild(span);
+    });
+    wireList.appendChild(item);
+    while (wireList.children.length > WIRE_MAX) wireList.removeChild(wireList.firstChild);
+    wireList.scrollTop = wireList.scrollHeight;
+  }
+
+  function who(key) { return WHO[key] || "a line"; }
+
+  function onWire(data) {
+    if (data.event === "session") {
+      sessions += 1;
+      const voice = data.voice && data.voice !== "default" ? data.voice.slice(0, 8) + "\u2026" : "default";
+      wire("Conv. Relay", "session " + sessions + " \u00b7 " + who(data.character) + " \u00b7 " +
+        (data.provider || "TTS") + " voice " + voice + (data.language ? " \u00b7 " + data.language : ""));
+    } else if (data.event === "reconnect") {
+      wire("Conv. Relay", "reconnected to " + who(data.character) + " on a new socket");
+    } else if (data.event === "reply") {
+      let text = who(data.character) + " answered in " + Number(data.seconds || 0).toFixed(1) + " s";
+      if (data.fallback) text += data.late ? " \u00b7 fallback line (over the 8 s limit)" : " \u00b7 fallback line";
+      wire("Reply", text);
+    } else if (data.event === "interrupt") {
+      wire("Interruption", "you cut in \u00b7 kept only what you heard (" + Number(data.heard_chars || 0) + " characters)");
+    } else if (data.event === "handoff") {
+      let text = "session ended (" + (WHY[data.reason] || "ended") + ")";
+      text += data.next ? " \u2192 " + who(data.next) : " \u00b7 hang up";
+      if (data.uninterruptible) text += " \u00b7 last line can't be talked over";
+      wire("<Connect>", text);
+    }
+  }
+
+  wireToggle.addEventListener("click", function () {
+    const show = wireList.hidden;
+    wireList.hidden = !show;
+    wireToggle.setAttribute("aria-expanded", String(show));
+    wireToggle.textContent = show ? "Hide the wiring" : "Show the wiring";
+  });
 
   function setStatus(text) {
     statusLine.textContent = text;
@@ -99,7 +155,9 @@
     });
     if (response.status === 401) throw new Error("That exchange code is not recognised.");
     if (!response.ok) throw new Error("The exchange is not taking calls right now.");
-    return (await response.json()).token;
+    const body = await response.json();
+    wire("Access Token", "Voice grant \u00b7 outgoing calls only \u00b7 " + Math.round((body.ttl || 0) / 60) + " min");
+    return body.token;
   }
 
   function cleanUp(message, endedState) {
@@ -123,7 +181,9 @@
     const token = await getToken(code);
     device = new Twilio.Device(token, { codecPreferences: ["opus", "pcmu"], closeProtection: true });
     device.on("error", function (error) { setStatus("The line crackled: " + error.message); });
+    wire("Voice SDK", "Device " + (Twilio.Device.version || "") + " ready \u00b7 Opus, then PCMU");
     setStatus("Ringing the exchange...");
+    wire("Voice SDK", "dialling the TwiML App over WebRTC");
     return device.connect();
   }
 
@@ -139,17 +199,23 @@
       return;
     }
     setInCall(true);
+    wireList.replaceChildren();
+    sessions = 0;
     setState("ringing");
     setStatus("Asking the exchange for a line...");
     try {
       activeCall = await openLine(codeInput.value.trim());
       activeCall.on("accept", function () {
+        if (!practice) wire("Voice SDK", "call connected");
         setState("connected");
         setStatus("You are on the line. Speak to the operator.");
       });
       // The server tells the page who is on the line as each session starts (Twilio Call Message Events).
       activeCall.on("messageReceived", function (message) { onSwitchboard(message && message.content); });
-      activeCall.on("disconnect", function () { cleanUp("The line has gone quiet.", true); });
+      activeCall.on("disconnect", function () {
+        if (!practice) wire("Voice SDK", "call ended");
+        cleanUp("The line has gone quiet.", true);
+      });
       activeCall.on("cancel", function () { cleanUp("The call did not go through.", false); });
       activeCall.on("error", function (error) { setStatus("The line crackled: " + error.message); });
     } catch (error) {

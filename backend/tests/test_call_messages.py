@@ -72,3 +72,40 @@ async def test_a_failed_send_is_logged_and_never_raises(monkeypatch):
 def test_the_twilio_library_does_not_flood_the_call_logs():
     import logging
     assert logging.getLogger("twilio.http_client").getEffectiveLevel() >= logging.WARNING
+
+
+# --- the wiring panel ---------------------------------------------------------
+
+def test_wire_events_carry_only_allowed_fields():
+    data = json.loads(call_messages.wire_content({
+        "event": "reply", "character": "passenger", "seconds": 0.9, "fallback": False, "late": False,
+        "say": "I raised my hand, and it was for you.", "caller": "Was it me?", "said_it": True,
+    }))
+    assert data == {"type": "wire", "event": "reply", "character": "passenger", "seconds": 0.9, "fallback": False, "late": False}
+
+
+@pytest.mark.parametrize("event", ["guess", "reversal", "said_it", "transcript", None])
+def test_events_the_panel_does_not_show_are_never_sent(event):
+    assert call_messages.wire_content({"event": event, "character": "passenger"}) is None
+
+
+def test_wire_values_are_checked():
+    data = json.loads(call_messages.wire_content({
+        "event": "handoff", "character": "her", "next": "the man", "reason": "he guessed",
+        "heard_chars": True, "uninterruptible": "yes", "voice": "x" * 99,
+    }))
+    assert data == {"type": "wire", "event": "handoff", "voice": "x" * 40}
+
+
+async def test_a_wire_event_is_sent_like_a_switchboard_update():
+    sent = []
+    await call_messages.send_wire(SID, {"event": "interrupt", "character": "elias", "heard_chars": 12},
+                                  lambda sid, c: sent.append((sid, c)))
+    assert sent == [(SID, '{"type":"wire","event":"interrupt","character":"elias","heard_chars":12}')]
+
+
+async def test_no_wire_event_for_the_practice_line():
+    sent = []
+    await call_messages.send_wire("CA-practice-1a2b3c4d", {"event": "session", "character": "elias"},
+                                  lambda sid, c: sent.append(sid))
+    assert sent == []

@@ -431,3 +431,39 @@ input::placeholder { color: var(--muted); font-style: italic; }
   .prologue .line { opacity: 1; }
   .state-idle .bulb { background: var(--lamp-low); box-shadow: 0 0 6px rgba(242, 169, 59, 0.45); }
 }
+
+/* --- the wiring: Twilio events on this call --- */
+
+.wiring { display: grid; gap: 0.6rem; }
+.wiring-toggle {
+  flex: none;
+  justify-self: start;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--brass);
+  background: transparent;
+  border: 1px solid var(--brass-dim);
+  box-shadow: none;
+}
+.wiring-toggle[aria-expanded="true"] { color: var(--amber); border-color: var(--amber); }
+.wire {
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  list-style: none;
+  max-height: 13rem;
+  overflow-y: auto;
+  background: #0f0a07;
+  border: 1px solid #3d2f20;
+  border-radius: 3px;
+  font-family: "Courier New", Courier, monospace;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--soft);
+}
+.wire li { display: grid; grid-template-columns: 4.6rem 6.6rem 1fr; gap: 0.4rem; padding: 0.15rem 0; }
+.wire li + li { border-top: 1px dotted #2e2318; }
+.wire .t { color: var(--muted); }
+.wire .k { color: var(--amber); }
+.wire:empty::before { content: "Lift the receiver to see Twilio at work."; color: var(--muted); font-style: italic; }

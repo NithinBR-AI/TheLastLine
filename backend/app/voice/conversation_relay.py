@@ -27,6 +27,8 @@ class TurnLike(Protocol):
 
 
 Respond = Callable[[dict[str, str], list[dict[str, str]]], Awaitable[TurnLike]]
+# What happened on the line, for the call page's wiring panel. Never what anyone said.
+OnEvent = Callable[[dict], None]
 
 SECONDS_PER_CHAR = 0.07  # rough speaking pace, to let a last line play before ending the session
 MAX_SPEECH_WAIT = 6.0
@@ -58,7 +60,9 @@ class RelaySession:
         clock: Callable[[], float] = time.monotonic,
         pause: Callable[[float], Awaitable[None]] = asyncio.sleep,
         turn_deadline_s: float = TURN_DEADLINE_S,
+        on_event: OnEvent | None = None,
     ) -> None:
+        self._on_event = on_event
         self._turn_deadline_s = turn_deadline_s
         self._send = send
         self._respond = respond
@@ -75,6 +79,7 @@ class RelaySession:
         self.ended = False
         self._generation = 0
         self._task: asyncio.Task | None = None
+        self._asked_at = clock()
 
     # --- incoming messages -------------------------------------------------
 
@@ -86,6 +91,8 @@ class RelaySession:
             self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
             if said_it and msg.get("connectionType") == "reconnect":
                 self.custom[SAID_IT] = said_it  # only if the reconnect reaches this same session (see SAID_IT)
+            reconnect = msg.get("connectionType") == "reconnect"
+            self._event(event="reconnect" if reconnect else "session", character=self.custom.get("character"))
             # Conversation Relay speaks the greeting itself (welcomeGreeting); record it as said.
             if msg.get("connectionType") != "reconnect":
                 greeting = self._greeting(self.custom)
@@ -109,9 +116,11 @@ class RelaySession:
         self._generation += 1
         if self._task and not self._task.done():
             self._task.cancel()
+        self._asked_at = self._clock()
         self._task = asyncio.create_task(self._answer(self._generation))
 
     async def _answer(self, generation: int) -> None:
+        late = False
         try:
             turn = await asyncio.wait_for(self._respond(dict(self.custom), list(self.history)), self._turn_deadline_s)
             say, handoff = turn.say, turn.handoff
@@ -120,6 +129,7 @@ class RelaySession:
         except asyncio.TimeoutError:
             logger.warning("turn over %.0fs call=%s; fallback line", self._turn_deadline_s, self.call_sid)
             say, handoff = None, None
+            late = True
         except asyncio.CancelledError:
             raise
         except Exception:  # noqa: BLE001 - one bad turn must not end the call
@@ -128,7 +138,10 @@ class RelaySession:
         if generation != self._generation or self.ended:
             logger.info("reply dropped call=%s (caller spoke again, or the session ended)", self.call_sid)
             return  # the caller spoke again, or the session closed, while we waited
+        fallback = not say and not handoff
         say = say or (None if handoff else self._fallback)
+        self._event(event="reply", character=self.custom.get("character"),
+                    seconds=round(self._clock() - self._asked_at, 1), fallback=fallback, late=late)
         if handoff:
             await self._finish(say, handoff)
             return
@@ -142,6 +155,7 @@ class RelaySession:
                 msg["content"] = heard.strip()
                 break
         self.history = [m for m in self.history if m["content"]]
+        self._event(event="interrupt", character=self.custom.get("character"), heard_chars=len(heard.strip()))
 
     # --- ending ------------------------------------------------------------
 
@@ -159,7 +173,17 @@ class RelaySession:
             "session end call=%s character=%s after %.1fs reason=%s next=%s",
             self.call_sid, self.custom.get("character"), self.elapsed(), handoff.get("reason"), handoff.get("next"),
         )
+        self._event(event="handoff", character=self.custom.get("character"), reason=handoff.get("reason"),
+                    next=handoff.get("next"), uninterruptible=bool(last_line))
         await self._send({"type": "end", "handoffData": json.dumps(handoff)})
+
+    def _event(self, **data) -> None:
+        if self._on_event is None:
+            return
+        try:
+            self._on_event(data)
+        except Exception as exc:  # noqa: BLE001 - the wiring panel must never affect the call
+            logger.warning("wiring event failed call=%s: %s", self.call_sid, type(exc).__name__)
 
     def elapsed(self) -> float:
         return self._clock() - self.started

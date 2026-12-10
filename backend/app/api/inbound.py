@@ -153,7 +153,26 @@ async def relay(ws: WebSocket) -> None:
                         turn.handoff.get("next") if turn.handoff else None)
         return turn
 
+    sender = (
+        call_messages.twilio_sender(s.twilio_account_sid, s.twilio_api_key_sid, s.twilio_api_key_secret)
+        if s.twilio_account_sid and s.twilio_api_key_sid and s.twilio_api_key_secret else None
+    )
+    updates: set[asyncio.Task] = set()  # keep references so pending sends are not garbage-collected
+
+    def background(coro) -> None:
+        task = asyncio.create_task(coro)
+        updates.add(task)
+        task.add_done_callback(updates.discard)
+
+    def on_event(event: dict) -> None:
+        # The wiring panel on the caller's page. A session start also names its voice.
+        if event.get("event") == "session" and event.get("character") in registry.CHARACTERS:
+            event = {**event, "provider": s.tts_provider, "language": s.tts_language,
+                     "voice": getattr(s, registry.get(event["character"]).voice_setting) or "default"}
+        background(call_messages.send_wire(session.call_sid, event, sender))
+
     session = RelaySession(
+        on_event=on_event,
         send=send,
         respond=respond,
         greeting=turns.greeting,
@@ -170,11 +189,6 @@ async def relay(ws: WebSocket) -> None:
         )
         await session.end_for_time()
 
-    sender = (
-        call_messages.twilio_sender(s.twilio_account_sid, s.twilio_api_key_sid, s.twilio_api_key_secret)
-        if s.twilio_account_sid and s.twilio_api_key_sid and s.twilio_api_key_secret else None
-    )
-    updates: set[asyncio.Task] = set()  # keep references so pending sends are not garbage-collected
     timer: asyncio.Task | None = None
     try:
         while True:
@@ -187,9 +201,7 @@ async def relay(ws: WebSocket) -> None:
             await session.handle(message)
             if message.get("type") == "setup":
                 # Move the switchboard on the caller's page, in the background so the call never waits.
-                update = asyncio.create_task(call_messages.send_switchboard(session.call_sid, session.custom, sender))
-                updates.add(update)
-                update.add_done_callback(updates.discard)
+                background(call_messages.send_switchboard(session.call_sid, session.custom, sender))
             # The clock starts once setup says who is on the line, so a time-out knows where to hand back.
             if timer is None and message.get("type") == "setup":
                 logger.info(

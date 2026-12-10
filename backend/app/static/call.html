@@ -39,6 +39,11 @@
       </div>
       </div>
 
+      <!-- The wiring: what Twilio is doing on this call, live. Off by default so players stay in the story. -->
+      <div class="board-section wiring">
+        <button id="wiring-toggle" class="wiring-toggle" type="button" aria-expanded="false" aria-controls="wire">Show the wiring</button>
+        <ol id="wire" class="wire" hidden aria-live="polite" aria-label="Twilio events on this call"></ol>
+      </div>
       <!-- Mood only. Delete this block to remove the departure board. -->
       <div class="board-section departures" aria-label="Departures">
         <p class="departures-title">Departures</p>

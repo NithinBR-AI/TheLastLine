@@ -18,7 +18,9 @@ Click **Lift the receiver**. Elias, the operator, answers. Tell him who you want
 - "Whoever was at the station."
 - "Put me through to her."
 
-You have three lines. Say goodbye to someone and you come back to Elias with one line fewer; **End the call** ends everything. Talk over anyone you like; they only remember what you let them say.
+You have three lines. Say goodbye to someone and you come back to Elias with one line fewer; **End the call** ends everything.
+
+**To see Twilio at work, click Show the wiring** on the switchboard before or during the call. It lists each Twilio event live: the access token and Voice SDK connection, each Conversation Relay session with its voice, every reply time, interruptions and how much was heard, and each handoff. It never shows what anyone said. Talk over anyone you like; they only remember what you let them say.
 
 ---
 
@@ -57,7 +59,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Session end with handoff data**, `<Connect action>` | Hanging up returns you to the exchange, one line fewer |
 | **Custom parameters** (`<Parameter>`) | Each new session knows who is on the line and what has happened so far |
 | **Reconnect** (`application_reconnect`) | The call stays up if the host drops a socket, though the character's memory of that conversation starts again |
-| **Call Message Events** (user-defined messages) | The switchboard on the page moves with the call: the plug follows whoever you are talking to, and a lamp goes dark for each line used |
+| **Call Message Events** (user-defined messages) | The switchboard on the page moves with the call: the plug follows whoever you are talking to, and a lamp goes dark for each line used. The same channel feeds **Show the wiring**, a live list of the Twilio events on the call |
 | **Webhook signature validation** | Every request and WebSocket handshake must come from Twilio |
 
 ## How a call works
@@ -173,7 +175,7 @@ backend/
       guards.py            Story rules enforced in code
     voice/
       conversation_relay.py  One Conversation Relay session
-      call_messages.py     Switchboard updates to the caller's page (Call Message Events)
+      call_messages.py     Switchboard and wiring updates to the caller's page (Call Message Events)
       twiml.py             TwiML returned to Twilio
     security/twilio_validation.py  Twilio signature checks
     static/                The call page (call.html, call.js, call.css)

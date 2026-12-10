@@ -324,7 +324,21 @@ def test_each_session_start_moves_the_switchboard(env, client, fake_model, switc
         ws.send_text(setup("stationmaster", state, REAL_SID))
         ws.send_text(say("Hello?"))
         ws.receive_text()  # by the time he answers, the update has gone
-    assert switchboard_sends == [(REAL_SID, '{"type":"switchboard","character":"stationmaster","linesUsed":2}')]
+    boards = [(sid, c) for sid, c in switchboard_sends if '"type":"switchboard"' in c]
+    assert boards == [(REAL_SID, '{"type":"switchboard","character":"stationmaster","linesUsed":2}')]
+
+
+def test_the_wiring_panel_hears_each_session_with_its_voice(env, client, fake_model, switchboard_sends):
+    env(VOICE_CONDUCTOR="JBFqnCBsd6RMkjVDRZzb")
+    with open_relay(client) as ws:
+        ws.send_text(setup("conductor", story.connect(story.CallState(), "conductor", "x"), REAL_SID))
+        ws.send_text(say("Hello?"))
+        ws.receive_text()
+    wires = [json.loads(c) for _, c in switchboard_sends if '"type":"wire"' in c]
+    assert wires[0] == {"type": "wire", "event": "session", "character": "conductor",
+                        "voice": "JBFqnCBsd6RMkjVDRZzb", "provider": "ElevenLabs", "language": "en-GB"}
+    assert wires[1]["event"] == "reply" and wires[1]["character"] == "conductor"
+    assert not any("Hello" in c or "reach" in c for _, c in switchboard_sends)  # nothing anyone said
 
 
 def test_no_switchboard_update_without_a_twilio_api_key(env, client, fake_model, switchboard_sends):
@@ -471,6 +485,14 @@ def test_the_station_clock_is_the_storys_night_not_the_viewers():
     # It counted down to the viewer's own midnight ("03:08:25"), which contradicted Elias's "nearly midnight".
     js = (inbound.STATIC / "call.js").read_text(encoding="utf-8")
     assert "CLOCK_START_S = 23 * 3600 + 52 * 60" in js and "setHours(24" not in js
+
+
+def test_the_wiring_switch_is_by_the_board_and_off_by_default(client):
+    page = client.get("/call").text
+    assert page.index('id="wiring-toggle"') < page.index('class="desk"')  # on the board, not the desk
+    assert '<ol id="wire" class="wire" hidden' in page
+    js = (inbound.STATIC / "call.js").read_text(encoding="utf-8")
+    assert "textContent = part[1]" in js and "innerHTML" not in js  # nothing received is ever parsed as HTML
 
 
 def test_call_page_never_names_her(client):

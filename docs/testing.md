@@ -26,6 +26,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 | Her rules in code | `test_guards.py` | No | Before he says or guesses it, she never says what he did, who the man was or who her message was for; a guess counts, including a short "me" answer to her question and her own reading of a garbled line (`he_said_it`, in `test_turns.py`); she never asks who is calling. Staged knowledge: exactly one stage note per turn for every combination of guess and turn count |
 | Characters | `test_characters.py`, `test_passenger_prompt.py` | No | Prompt markers and placeholders, no quoted sample lines, version history consistent, key rules present, her prompt under the length limit and free of the facts that are staged |
 | Relay session | `test_conversation_relay.py` | No | Greeting, replies, superseded replies, interruptions keep only what was heard, handoff after the last line, time limit, an 8-second deadline per turn with a fallback line |
+| Wiring panel | `test_call_messages.py`, `test_conversation_relay.py` | No | Session, reconnect, reply time, interruption and handoff events; only allow-listed fields and values are sent, never what anyone said and never the story's state; a failing panel never affects the call |
 | Switchboard updates | `test_call_messages.py` | No | Each session start sends one message to the caller's page (who is on the line, lines used) and nothing the caller said; only real Twilio call SIDs, never the practice line; a failed send is logged by error type and never touches the call. Tests never call Twilio |
 | Calling routes | `test_inbound.py` | No | Twilio signatures on every request and handshake, access code and token grants, TwiML for each character, handoffs to the next session, the call page never naming her |
 | App basics | `test_app_basics.py` | No | `/health` answers; unknown routes are 404 |
@@ -73,6 +74,8 @@ If a live test fails, read the reply before changing a limit. It may be a real r
 3. Speak normally and wait for each reply. Each call uses Twilio credit, so keep test calls short and purposeful.
 4. Note the time when you start, so the call can be found in the logs.
 5. To check a call against a script afterwards, set `LOG_TRANSCRIPTS=true` on Vercel and redeploy. Every line you say and every reply then appears in the Vercel logs as `transcript call=… character=… caller=… reply=…`. **Set it back to `false` before anyone else calls**, so nobody's words are kept.
+
+Click **Show the wiring** on the board before lifting the receiver: it lists the Twilio events as they happen (token, Voice SDK, each Conversation Relay session and voice, reply times, interruptions, handoffs). Check each line matches what you hear, and that it never shows anything anyone said.
 
 Watch the board while you listen. Each time a line clicks over, the plug moves to whoever you are talking to (the fourth, unmarked jack is her), and when you are put through, one line lamp goes dark.
 

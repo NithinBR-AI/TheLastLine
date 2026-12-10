@@ -21,6 +21,7 @@ class Harness:
         self.sent: list[dict] = []
         self.calls: list[tuple[dict, list[dict]]] = []
         self.pauses: list[float] = []
+        self.events: list[dict] = []
         self._turns = list(turns or [T("Reply one."), T("Reply two."), T("Reply three.")])
         self._delay = delay
         self._raise_on = raise_on
@@ -42,6 +43,7 @@ class Harness:
         self.pauses.append(seconds)
 
     def session(self, greeting="Exchange.", **extra):
+        extra.setdefault("on_event", self.events.append)
         return RelaySession(
             **extra,
             send=self.send,
@@ -280,3 +282,67 @@ async def test_a_reconnect_keeps_the_stored_guess_and_a_new_session_does_not():
     assert s.custom.get("said_it") == "1"
     await s.handle(setup_msg("elias"))
     assert "said_it" not in s.custom
+
+
+# --- events for the wiring panel ------------------------------------------------
+
+async def test_a_session_start_is_an_event():
+    h = Harness()
+    s = h.session()
+    await s.handle(setup_msg("conductor"))
+    await s.handle(setup_msg("conductor", connectionType="reconnect", reconnectAttempt=1))
+    assert h.events == [{"event": "session", "character": "conductor"}, {"event": "reconnect", "character": "conductor"}]
+
+
+async def test_each_reply_reports_how_long_it_took():
+    h = Harness(turns=[T("Reply one."), T(None)])
+    s = h.session()
+    await s.handle(setup_msg())
+    h.now = 100.0
+    await s.handle(prompt("one"))
+    h.now = 100.9
+    await s.wait_idle()
+    await s.handle(prompt("two"))
+    await s.wait_idle()
+    replies = [e for e in h.events if e["event"] == "reply"]
+    assert replies[0] == {"event": "reply", "character": "elias", "seconds": 0.9, "fallback": False, "late": False}
+    assert replies[1]["fallback"] is True and replies[1]["late"] is False
+
+
+async def test_a_reply_past_the_deadline_is_reported_as_late():
+    h = Harness(turns=[T("too late")], delay=0.2)
+    s = h.session(turn_deadline_s=0.05)
+    await s.handle(prompt("hello"))
+    await s.wait_idle()
+    assert [e for e in h.events if e["event"] == "reply"][0]["late"] is True
+
+
+async def test_an_interruption_reports_only_how_much_was_heard():
+    h = Harness()
+    s = h.session()
+    await s.handle(setup_msg())
+    await s.handle(prompt("one"))
+    await s.wait_idle()
+    await s.handle({"type": "interrupt", "utteranceUntilInterrupt": "Reply"})
+    assert h.events[-1] == {"event": "interrupt", "character": "elias", "heard_chars": 5}
+
+
+async def test_a_handoff_reports_where_and_that_the_last_line_could_not_be_talked_over():
+    h = Harness(turns=[T("Putting you through.", {"next": "conductor", "reason": "connect"})])
+    s = h.session()
+    await s.handle(setup_msg())
+    await s.handle(prompt("The conductor."))
+    await s.wait_idle()
+    assert h.events[-1] == {"event": "handoff", "character": "elias", "reason": "connect", "next": "conductor", "uninterruptible": True}
+
+
+async def test_a_failing_wiring_panel_never_affects_the_call():
+    def broken(event):
+        raise RuntimeError("panel down")
+
+    h = Harness(turns=[T("Reply one.")])
+    s = h.session(on_event=broken)
+    await s.handle(setup_msg())
+    await s.handle(prompt("one"))
+    await s.wait_idle()
+    assert [m["token"] for m in h.sent] == ["Reply one."]
