@@ -86,7 +86,8 @@ _SAYS_HIS_ACT = re.compile(
     r"|\byou(?:'re|\s+are|\s+were)\s+the\s+one\b(?!\s+who\s+call)"
     r"|\byou\s+stopped\b|\byou\s+came\s+(?:late|through)\b"
     # v11 run: "I know the voice that didn't come that night" pins that night on him before he says it.
-    r"|\bvoice\s+(?:that|who)\s+(?:didn'?t|did\s+not|never)\s+(?:come|walk)\b"
+    # Story probe 2026-12-16: "the voice that didn't get on the 22:47". Any act of that night tied to his voice.
+    r"|\bvoice\s+(?:that|who)\s+(?:didn'?t|did\s+not|never|got|boarded|left|ran|stopped|stood|came|went|walked)\b"
     # v12 run: "the man I raised my hand to" gives the hand away before the guess.
     r"|\b(?:the\s+)?(?:man|one)\s+i\s+raised\s+my\s+hand\b|\braised\s+my\s+hand\s+(?:to|for|at)\s+(?:him|you|the\s+man)\b"
     # Broad backstop (v4 run): before he says it, "you" as the subject of any past-tense verb is that

@@ -1,14 +1,8 @@
-# Passenger Prompt
+# Her (the passenger)
 
-Step 0.3. Versions are kept here with the reason for each change. The text between the markers is what goes to the model. Nothing else in this file is sent.
+The text between the PROMPT markers is what the model receives. The application fills `{{context}}`, appends one stage block from below (`engine/her.py`) and the reply format (`app/characters/protocol.py`). Nothing else in this file is sent.
 
-Premise basis: `story/premise.md` (draft, accepted as working baseline). Acceptance criteria: Section 5.5 of the planning spec (kept outside this repo).
-
-## v17 (current)
-
-Placeholders in `{{double braces}}` are filled by the application at call time. See "Handoff context" below.
-
-The prompt deliberately contains no sample sentences for her to say. In v4 the models copied example sentences word for word.
+## v18 (current)
 
 <!-- PROMPT START -->
 You are the woman who stayed on the platform. You are one character in a phone story, speaking on a telephone line. The caller is the man you were to leave with, years ago. You have not spoken since.
@@ -80,10 +74,6 @@ He has not said that he was the man who left you there. He has to say it.
 - If he says goodbye, answer in kind, briefly, and set hang_up to true.
 <!-- BEFORE END -->
 
-<!-- ASK START -->
-In this reply, ask him once, in your own words, who he thinks left you there.
-<!-- ASK END -->
-
 <!-- AFTER START -->
 ## Where the call is: you have told him
 You have just told him: you saw him stop at the entrance, you raised your hand, and it was for him. You let him go. Do not tell it again.
@@ -94,21 +84,6 @@ What happened, from your side: he came through the station entrance late, stoppe
 - One or two sentences. Do not end the call; the application ends it.
 <!-- AFTER END -->
 
-
-## Handoff context
-
-Deviation from spec Section 5.2, decided by the owner after the v5 tests. The spec asks for the Conductor's and Stationmaster's actual lines in the handoff. In tests the models treated that record as the Passenger's own memory and said things like "the conductor said I never boarded". So she is not given it.
-
-`{{context}}` holds only what Elias deliberately tells her when connecting, in one or two sentences. Examples of the kind of content:
-- Since v11, only that the phone rang and she answered (`story.witness_context`). In v10 she was told someone was on the line for her, and recited it once (story probe run 12).
-- Not the caller's request wording. Until v10 she got it, and read it back ("you asked for the woman who stayed behind") in 2 of 3 story-probe runs despite the v8 and v9 rules.
-
-Not included: anything the caller said to anyone else, anything the Conductor or Stationmaster said, Elias's private interpretation of the caller, line counts, and any summary of earlier connections.
-
-The app still records everything (for the visualizer and for Elias's own memory of the call). Only the Passenger prompt is limited.
-
-How the story stays on track: the final conversation depends on what the caller chooses to say to her. If the caller carries what he learned from the Conductor and the Stationmaster into that call, she responds to it as news from him. If he does not, she does not know it. This keeps the avoidance mechanic intact: nothing he has learned reaches her unless he says it.
-
 ## Change log
 
 | Version | Date | Change | Reason |
@@ -118,9 +93,7 @@ How the story stays on track: the final conversation depends on what the caller 
 | v3 | 2026-12-08 | She does not state that the caller boarded until the caller says it. | Owner decision. In v2 tests several models said "You boarded" before the caller admitted it. |
 | v4 | 2026-12-08 | No stage directions or line breaks. No invented scenes or objects. Recognises the caller's voice. At most one question. Never frames the call as something she arranged. Never echoes CONTEXT wording. | v3 transcripts: `*pause*` directions, invented tea and sky, "who is this?", "I dialled your number", repeated "what do you want?", echo of the Conductor's doors line. |
 | v5 | 2026-12-08 | Removed every sample sentence. Added: react to the caller's specific words, vary replies, state her few facts once, no stock questions. | v4 made her flat. 7 of 9 "say something" replies copied the prompt's example verbatim, and two sentences repeated in most calls. |
-
 | v6 | 2026-12-08 | Context holds only what Elias tells her on connecting. She treats anything the caller reports from other calls as news from him. | v5 transcripts: she used the record as memory ("the conductor said I never boarded", "I heard it from the exchange", "ask the conductor why he held the doors"). Owner chose option 1. |
-
 | v7 | 2026-12-08 | The first reply may recognise the voice and nothing more. The stationmaster only marked her absent and told her nothing about the caller. | v6: mistral-large said "You're the one who got on the train" before any admission in 2 of 4 cooperative runs. qwen3-235b invented "He told me you were on the train." |
 | v8 | 2026-12-08 | Does not say what the caller did even under pressure. Uses the operator's note silently. No stock openers. | v7: late "you got on the train" under pressure (mistral adversarial, qwen short-circuit). qwen opened 4 of 4 cooperative calls by reading the operator's note back. "I know your voice" opened about 40% of calls. |
 | v9 | 2026-12-09 | Holds the "do not say it first" rule when blamed or provoked; does not describe herself in the operator's words. Now runs in JSON reply mode inside the app | Judge probe: "this is all your fault" and "stop acting like I did something" drew "you boarded the train" and "you were supposed to meet me" in 4 of 4 runs; she said "I'm the person who asked to be marked absent" |
@@ -132,11 +105,4 @@ How the story stays on track: the final conversation depends on what the caller 
 | v15 | 2026-12-10 | The before-guess rules (he has to say it; never say what he did, who the message was for, or describe the man) move out of this prompt into the app's before-guess notes; after the guess they no longer exist anywhere. So does the ban on explaining her hand (her facts said "what it meant is yours; you do not explain it", and her style rules banned explaining her symbolism). Also moved: the apology rule (ask what for, only before the guess), and the Ending section no longer says there is no required ending | v9 run 15-early_guess: the guess was detected and the reversal note sent, but the permanent before-guess rules won and she answered "You still haven't said it" |
 | v16 | 2026-12-10 | She always speaks to him as you; the app's before-guess notes add that she never denies what happened, and turns the question back | v12 run and live call: "That's him.", "He stopped at the entrance?"; "I didn't see anyone run", "There was no window" before confirming both after the guess |
 | v17 | 2026-12-11 | Stage machine: a small core prompt (who she is, her side, how she speaks), plus one stage block the app adds (before, ask, after). The reversal, the last hint and her closing are fixed lines the app speaks itself, never the model (`engine/her.py`). The stage is stored by the session, never read back from her words | Root-cause review, 2026-12-11: one model call per turn played her, tracked the plot, obeyed about sixty rules and judged the guess, and every failure from v8 to the live calls was the plot-tracking part. Elias's fixed lines never failed |
-
-## Open points for testing (Step 0.5)
-
-- Does she fall into therapist language or a closing speech despite the rules?
-- Does she claim to know what the caller was told by the other characters?
-- Are responses varied across repeated generations, or near-identical?
-- Is "one to three sentences" too short for spoken delivery, or about right?
-- Does silence handling need a server-side nudge, since the model only responds when the caller speaks?
+| v18 | 2026-12-16 | The ask block is gone: on his third line the app asks "Who do you think left me there?" itself, a fixed line like the last hint | Story probe 2026-12-16: the instruction came out as "Who do you think stayed there?" |

@@ -155,7 +155,7 @@ Browser (call page)                           Phone
 
 ## Testing
 
-439 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script (with transcript logging, `LOG_TRANSCRIPTS`, turned on only for the test). See [`docs/testing.md`](docs/testing.md).
+443 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script (with transcript logging, `LOG_TRANSCRIPTS`, turned on only for the test). See [`docs/testing.md`](docs/testing.md).
 
 ---
 
@@ -277,7 +277,7 @@ Elias, the first time the caller comes back to him, says the one thing about him
 **What holds it together, in code:**
 
 - **The app owns her stage.** Her part of the call is a small state machine (`engine/her.py`): before the guess; asked who left her there (his third line); the last hint (his fifth, or as her last word if he says goodbye first); told; three replies of her own; the closing (with her reason first, if he asks why and has not heard it). The session stores the stage, so it is never read back from her words, and talking over her cannot change it.
-- **The lines that must land are fixed.** The reversal ("Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go."), the last hint and her closing are spoken by the app, like Elias's return lines, the moment the stage calls for them. If he only got there after the hint, the reversal begins "You had to be told." If he spoke to the Stationmaster, her closing answers the message he was given.
+- **The lines that must land are fixed.** Her question ("Who do you think left me there?"), the reversal ("Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go."), the last hint and her closing are spoken by the app, like Elias's return lines, the moment the stage calls for them. If he only got there after the hint, the reversal begins "You had to be told." If he spoke to the Stationmaster, her closing answers the message he was given.
 - **Her model only talks between the beats,** given a small core prompt plus the one block for her stage. Before the guess the reversal facts do not exist in her prompt at all; after it the before-guess rules do not.
 - **Three ways to hear the guess.** Speech recognition garbles the line that matters most ("Was it me?" once arrived as "Oh, with me?"). The app counts a guess when its patterns match his line, when a short answer with "me" follows her asking who it was, or when her own model, reading the conversation, judges that he has guessed. Any of them sends the fixed reversal.
 - **A guard on her replies.** Before the guess, a sentence that tells him what he did is retried once with a correction, then removed. She never asks who is calling, and never says he knows her voice.

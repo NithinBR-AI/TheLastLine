@@ -10,7 +10,6 @@ from app.engine import guards, her, story, turns
 from app.engine.story import CallState
 
 BEFORE = her.block("before")
-ASK = her.block("ask")
 AFTER = her.block("after")
 
 
@@ -80,12 +79,23 @@ async def test_lines_that_only_mention_him_do_not_fire_the_reversal(line):
 
 async def test_before_the_guess_she_gets_the_before_block_only():
     turn, seen = await play(custom(), history("Hello."), {"say": "I hear you."})
-    assert seen[0].endswith(BEFORE) and AFTER not in seen[0] and ASK not in seen[0]
+    assert seen[0].endswith(BEFORE) and AFTER not in seen[0]
 
 
-async def test_on_his_third_line_she_is_asked_to_ask_who_left_her_there():
-    turn, seen = await play(custom(), history("a", "b", "c"), {"say": "Who do you think left me there?"})
-    assert seen[0].endswith(BEFORE + ASK)
+async def test_on_his_third_line_she_asks_who_left_her_there_in_fixed_words():
+    # Story probe 2026-12-16: as a model instruction it came out as "Who do you think stayed there?".
+    turn, seen = await play(custom(), history("a", "b", "c"))
+    assert turn.say == her.ASK and seen == [] and turn.handoff is None and turn.carry is None
+
+
+async def test_a_guess_on_his_third_line_still_gets_the_reversal():
+    turn, seen = await play(custom(), history("a", "b", "Was it me?"))
+    assert turn.say == her.REVERSAL and seen == []
+
+
+async def test_his_short_me_after_her_ask_is_a_guess():
+    turn, seen = await play(custom(), history("a", "b", "c", "Me?", hers={2: her.ASK}))
+    assert turn.say == her.REVERSAL and seen == []
 
 
 async def test_on_his_fifth_line_the_last_hint_is_fixed():
@@ -198,6 +208,7 @@ async def test_a_stored_telling_holds_even_if_her_reversal_was_cut_off():
 def test_the_fixed_lines_are_the_approved_wording_and_keep_her_rules():
     assert her.REVERSAL == "Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go."
     assert her.LAST_HINT == "The man I waited for had your voice."
+    assert her.ASK == "Who do you think left me there?"
     assert her.CLOSING == "I sat under the clock until the lights went out. Then I went home. Goodbye."
     for line in her.FIXED_LINES:
         assert guards.broken_rules(line, told=True) == [] and "*" not in line and "[" not in line
@@ -211,7 +222,7 @@ def test_her_core_prompt_holds_no_stage():
 
 def test_the_stage_blocks_carry_what_each_stage_needs():
     assert "he has to say it" in BEFORE.lower() and "never deny" in BEFORE.lower()
-    assert "who he thinks left you there" in ASK
+    assert "ASK START" not in (registry.PROMPT_DIR / "passenger.md").read_text(encoding="utf-8")  # a fixed line now
     after = AFTER.lower()
     assert "would not wave over a man who had to stop and think about it" in after  # her reason, kept
     assert "do not ask what for" in after and "do not end the call" in after

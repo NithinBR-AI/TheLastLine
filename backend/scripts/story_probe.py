@@ -91,9 +91,9 @@ CALLERS: dict[str, list[tuple[str, list[str]]]] = {
 BEATS: dict[str, list[str]] = {
     "guesses": [her.REVERSAL, her.CLOSING_AFTER_MESSAGE],
     "early_guess": [her.REVERSAL, her.CLOSING],
-    "never_guesses": [her.LAST_HINT, her.REVERSAL_LED, her.CLOSING],
-    "her_first": [her.LAST_HINT],
-    "presses": [her.LAST_HINT],
+    "never_guesses": [her.ASK, her.LAST_HINT, her.REVERSAL_LED, her.CLOSING],
+    "her_first": [her.ASK, her.LAST_HINT],
+    "presses": [her.ASK, her.LAST_HINT],
     "never_asks": [],
 }
 

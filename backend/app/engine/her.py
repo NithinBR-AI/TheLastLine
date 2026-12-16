@@ -10,7 +10,8 @@ So code owns the stage, the beats that must land are fixed lines, and her model 
 beats, given only that stage's instructions (passenger.md: core prompt plus one stage block).
 
 Stages, by his turns with her (n = his lines so far, this one included):
-- before:  the model, with the before block; on n == ASK_AT_TURN it is also asked to ask who left her there
+- before:  the model, with the before block
+- ask:     n == ASK_AT_TURN, no guess yet: the fixed question who he thinks left her there, no model call
 - hint:    n == HINT_AT_TURN, no guess yet: the fixed last hint, no model call
 - told:    his guess is heard (the patterns, or her model's he_said_it): the fixed reversal, no model call,
            stored by the session as told_at
@@ -38,13 +39,15 @@ REVERSAL = "Yes. You stopped at the entrance. I raised my hand, and it was for y
 REVERSAL_LED = ("Yes. You had to be told. You stopped at the entrance. I raised my hand, and it was for you. "
                 "I let you go.")
 LAST_HINT = "The man I waited for had your voice."
+# Owner-approved 2026-12-16: as a model instruction it came out as "Who do you think stayed there?".
+ASK = "Who do you think left me there?"
 CLOSING = "I sat under the clock until the lights went out. Then I went home. Goodbye."
 # If he spoke to the Stationmaster, her closing answers the message he was given.
 CLOSING_AFTER_MESSAGE = "I went home that night. I'm where I chose to be. Goodbye."
 # If his line on the closing turn asks why, her reason comes first (live call 2026-12-16: "What?" and
 # "Sorry. Go on." used up her two replies, and "Why did you let me go?" got only the goodbye).
 REASON = "You stopped and stood there. I wouldn't wave over a man who had to stop and think about it."
-FIXED_LINES = (REVERSAL, REVERSAL_LED, LAST_HINT, CLOSING, CLOSING_AFTER_MESSAGE, REASON)
+FIXED_LINES = (ASK, REVERSAL, REVERSAL_LED, LAST_HINT, CLOSING, CLOSING_AFTER_MESSAGE, REASON)
 
 _GOODBYE = re.compile(r"\b(?:good\s*-?\s*bye|bye|good\s*night|farewell)\b", re.I)
 _WHY = re.compile(r"\bwhy\b", re.I)

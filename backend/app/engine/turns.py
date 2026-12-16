@@ -164,8 +164,10 @@ async def _her_turn(custom: dict[str, str], state: story.CallState, history: lis
         return Turn(her.LAST_HINT, back)
     if n == her.HINT_AT_TURN:
         return Turn(her.LAST_HINT)
+    if n == her.ASK_AT_TURN:
+        return Turn(her.ASK)
 
-    system = base + her.block("before") + (her.block("ask") if n == her.ASK_AT_TURN else "")
+    system = base + her.block("before")
     reply = await _reply(system, history, model_call)
     if reply is None:
         return Turn(None)

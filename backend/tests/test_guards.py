@@ -83,6 +83,8 @@ def test_her_own_words_never_count_as_his_admission():
     "I watched the entrance. You came late, and you stopped.",
     "You were the one who didn't come down the platform to me.",
     "I know the voice that didn't come that night.",
+    "I know the voice that didn't get on the 22:47.",  # story probe 2026-12-16
+    "I know the voice that got on that train.",
     "The man I raised my hand to as the train pulled away.",
     "I raised my hand to him.",
 ])
