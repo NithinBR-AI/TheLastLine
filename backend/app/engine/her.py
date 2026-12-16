@@ -14,8 +14,9 @@ Stages, by his turns with her (n = his lines so far, this one included):
 - hint:    n == HINT_AT_TURN, no guess yet: the fixed last hint, no model call
 - told:    his guess is heard (the patterns, or her model's he_said_it): the fixed reversal, no model call,
            stored by the session as told_at
-- after:   the model, with the after block, for CLOSE_AFTER - 1 replies
-- closing: CLOSE_AFTER lines after the telling, or his goodbye: the fixed closing, and she hangs up
+- after:   the model, with the after block, for CLOSE_AFTER - 1 replies (three)
+- closing: CLOSE_AFTER lines after the telling, or his goodbye: the fixed closing, and she hangs up;
+           her reason first if he asks why and has not yet heard it
 The stage is never read back from her words, so an interruption cannot change it.
 """
 from __future__ import annotations
@@ -27,7 +28,9 @@ from app.engine import story
 
 ASK_AT_TURN = 3      # she asks who he thinks left her there
 HINT_AT_TURN = 5     # the fixed last hint, if he has still not guessed
-CLOSE_AFTER = 3      # his lines after the telling: two model replies, then the closing
+# His lines after the telling: three model replies, then the closing. Was 3 (two replies): on the live call
+# of 2026-12-16 "What?" straight after the reversal, the most natural thing to say, used one of them.
+CLOSE_AFTER = 4
 TOLD_AT = "told_at"  # the session keeps his turn number when she told him
 
 # Owner-approved wording, 2026-12-11.
@@ -38,9 +41,23 @@ LAST_HINT = "The man I waited for had your voice."
 CLOSING = "I sat under the clock until the lights went out. Then I went home. Goodbye."
 # If he spoke to the Stationmaster, her closing answers the message he was given.
 CLOSING_AFTER_MESSAGE = "I went home that night. I'm where I chose to be. Goodbye."
-FIXED_LINES = (REVERSAL, REVERSAL_LED, LAST_HINT, CLOSING, CLOSING_AFTER_MESSAGE)
+# If his line on the closing turn asks why, her reason comes first (live call 2026-12-16: "What?" and
+# "Sorry. Go on." used up her two replies, and "Why did you let me go?" got only the goodbye).
+REASON = "You stopped and stood there. I wouldn't wave over a man who had to stop and think about it."
+FIXED_LINES = (REVERSAL, REVERSAL_LED, LAST_HINT, CLOSING, CLOSING_AFTER_MESSAGE, REASON)
 
 _GOODBYE = re.compile(r"\b(?:good\s*-?\s*bye|bye|good\s*night|farewell)\b", re.I)
+_WHY = re.compile(r"\bwhy\b", re.I)
+
+
+def _his_line(history: list[dict[str, str]]) -> str:
+    return next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+
+
+def reason_due(history: list[dict[str, str]]) -> bool:
+    """He asks why, and she has not yet given her reason in words he heard (an interruption keeps only those)."""
+    said = " ".join(m["content"] for m in history if m["role"] == "assistant").lower()
+    return bool(_WHY.search(_his_line(history))) and "wave over" not in said
 
 
 def his_turns(history: list[dict[str, str]]) -> int:
@@ -48,8 +65,7 @@ def his_turns(history: list[dict[str, str]]) -> int:
 
 
 def says_goodbye(history: list[dict[str, str]]) -> bool:
-    his = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
-    return bool(_GOODBYE.search(his))
+    return bool(_GOODBYE.search(_his_line(history)))
 
 
 def told_at(custom: dict[str, str]) -> int | None:

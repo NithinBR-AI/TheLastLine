@@ -120,16 +120,52 @@ async def test_after_the_telling_she_gets_the_after_block_and_no_before_rules():
     assert turn.say == "You stopped and stood there."  # no leak guard after the telling
 
 
-async def test_the_third_line_after_the_telling_gets_the_fixed_closing_and_she_hangs_up():
-    h = history("Hello.", "Was it me?", "Why?", "I'm sorry.", "Can I see you?")
+async def test_the_fourth_line_after_the_telling_gets_the_fixed_closing_and_she_hangs_up():
+    h = history("Hello.", "Was it me?", "What?", "Why?", "I'm sorry.", "Can I see you?")
     turn, seen = await play(custom(told_at="2"), h)
     assert seen == [] and turn.say == her.CLOSING and turn.handoff["reason"] == "hang_up"
 
 
+async def test_the_third_line_after_the_telling_is_still_hers():
+    # Live call 2026-12-16: "What?" right after the reversal used one of two replies; now she has three.
+    h = history("Was it me?", "What?", "Sorry. Go on.", "I'm sorry.")
+    turn, seen = await play(custom(told_at="1"), h, {"say": "I heard you."})
+    assert len(seen) == 1 and turn.say == "I heard you." and turn.handoff is None
+
+
 async def test_the_closing_answers_the_message_if_he_spoke_to_the_stationmaster():
     state = story.connect(story.connect(CallState(), "stationmaster", "x"), "passenger", "her")
-    turn, seen = await play(custom(state, told_at="1"), history("Was it me?", "Why?", "Sorry.", "And?"))
+    turn, seen = await play(custom(state, told_at="1"), history("Was it me?", "What?", "Sorry.", "Hm.", "And?"))
     assert turn.say == her.CLOSING_AFTER_MESSAGE == "I went home that night. I'm where I chose to be. Goodbye."
+
+
+async def test_a_why_on_the_closing_turn_gets_her_reason_before_the_goodbye():
+    # Live call 2026-12-16: "What?" and "Sorry. Go on." used up her replies; "Why did you let me go?" got only goodbye.
+    state = story.connect(story.connect(CallState(), "stationmaster", "x"), "passenger", "her")
+    h = history("Was it me?", "What?", "Sorry. Go on.", "Hm.", "Why did you let me go?")
+    turn, seen = await play(custom(state, told_at="1"), h)
+    assert seen == [] and turn.handoff
+    assert turn.say == ("You stopped and stood there. I wouldn't wave over a man who had to stop and think about it. "
+                        "I went home that night. I'm where I chose to be. Goodbye.")
+
+
+async def test_the_reason_is_not_repeated_if_she_already_gave_it():
+    h = history("Was it me?", "Why did you let me go?", "Sorry.", "Hm.", "But why?",
+                hers={1: "You stood there. I wouldn't wave over a man who had to stop and think about it."})
+    turn, seen = await play(custom(told_at="1"), h)
+    assert turn.say == her.CLOSING
+
+
+async def test_the_reason_comes_back_if_he_talked_over_it():
+    # The app keeps only what he heard of an interrupted reply.
+    h = history("Was it me?", "Why did you let me go?", "Sorry.", "Hm.", "But why?", hers={1: "You stood there. I"})
+    turn, seen = await play(custom(told_at="1"), h)
+    assert turn.say.startswith(her.REASON) and turn.say.endswith(her.CLOSING)
+
+
+async def test_the_closing_without_a_why_is_the_plain_closing():
+    turn, seen = await play(custom(told_at="1"), history("Was it me?", "Why?", "Sorry.", "Hm.", "Can I see you?"))
+    assert turn.say == her.CLOSING
 
 
 async def test_his_goodbye_after_the_telling_closes_at_once():

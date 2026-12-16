@@ -145,7 +145,8 @@ async def _her_turn(custom: dict[str, str], state: story.CallState, history: lis
     if told_at is not None:
         # After the telling: two replies of her own, then the fixed closing. His goodbye closes it early.
         if n - told_at >= her.CLOSE_AFTER or her.says_goodbye(history):
-            return Turn(her.closing_for(state), back)
+            reason = her.REASON + " " if her.reason_due(history) else ""
+            return Turn(reason + her.closing_for(state), back)
         system = base + her.block("after")
         reply = await _reply(system, history, model_call)
         if reply is None:

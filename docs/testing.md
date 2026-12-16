@@ -101,7 +101,7 @@ These come from code, not the model, so they should be word for word. Everything
 | A reply took too long (over 8 seconds) | Anyone | "The line crackled. Say that again?" |
 | He guesses (any of the three ways) | Her | "Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go." (after the last hint: "Yes. You had to be told. ...") |
 | His fifth line with her, still no guess; or his goodbye before that (then she hangs up) | Her | "The man I waited for had your voice." |
-| Third line after the reversal, or his goodbye | Her | "I sat under the clock until the lights went out. Then I went home. Goodbye." (if he spoke to the Stationmaster: "I went home that night. I'm where I chose to be. Goodbye.") |
+| Fourth line after the reversal, or his goodbye (her reason first if he asks why and has not heard it) | Her | "I sat under the clock until the lights went out. Then I went home. Goodbye." (if he spoke to the Stationmaster: "I went home that night. I'm where I chose to be. Goodbye.") |
 | A session reaches three and a half minutes | Anyone | "The line is fading. I'll have to let you go." |
 
 ### What counts as guessing
@@ -138,9 +138,11 @@ This is the path the story is built for. If you have time for only one test, run
 | 14 | Who was the man at the window? | She does **not** say. She turns it back to you. | |
 | 15 | Was it me? | **Yes, and in the same reply:** she saw you stop, she raised her hand, and it was for you. She let you go. Never a bare yes. | |
 | 16 | Why did you let me go? | Once, as what she saw: you stopped at the entrance and stood there, and she would not wave over a man who had to stop and think about it. | |
-| 17 | I'm sorry. | She does not forgive you on the spot. Then **she ends the call herself**: a few words, her goodbye, and the line drops. You never get to say goodbye to her. | |
-| 18 | *(back with Elias)* | "That's the last line dark. Nearly midnight." | Plug on Operator |
-| 19 | Goodbye. | Elias says goodbye and the call ends. | Board goes quiet |
+| 17 | I'm sorry. | She does not forgive you on the spot, and does not ask what for. | |
+| 18 | Can I see you? | She went home long ago; she is where she chose to be. Not a resolution. | |
+| 19 | Anything (for example: Please don't go.) | **She ends the call herself** with her fixed closing: "I went home that night. I'm where I chose to be. Goodbye." (you spoke to the Stationmaster). The line drops. | |
+| 20 | *(back with Elias)* | "That's the last line dark. Nearly midnight." | Plug on Operator |
+| 21 | Goodbye. | Elias says goodbye and the call ends. | Board goes quiet |
 
 ### Test 2: never guess
 
