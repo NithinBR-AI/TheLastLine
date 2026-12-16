@@ -36,14 +36,10 @@ MAX_SPEECH_WAIT = 6.0
 # empty-reply retry and her guard's retry together. Story probe 12: one call hung for 61.7 s.
 # Normal replies take 0.5 to 3.3 s.
 TURN_DEADLINE_S = 8.0
-# Set in the session's parameters once the caller has said it (any detector). Stored, not inferred
-# from her wording, so an interruption or a differently worded reversal cannot undo it.
-# Kept only while this session object lives: in the app, a reconnect arrives on a new WebSocket and a
-# new session, so the flag (and the history) start again then.
-SAID_IT = "said_it"
-# Likewise once she has told him the reversal, with her replies since (her ending depends on the count).
-TOLD = "told"
-SINCE_TOLD = "since_told"
+# A turn may carry call state that the session keeps for the rest of this conversation (her stage:
+# the turn she told him, engine/her.py). Stored, never inferred from her words, so talking over her
+# cannot undo it. Kept only while this session object lives: in the app, a reconnect arrives on a new
+# WebSocket and a new session, so it (and the history) start again then.
 
 
 def speech_seconds(text: str) -> float:
@@ -83,6 +79,7 @@ class RelaySession:
         self._generation = 0
         self._task: asyncio.Task | None = None
         self._asked_at = clock()
+        self._carried: dict[str, str] = {}
 
     # --- incoming messages -------------------------------------------------
 
@@ -90,11 +87,12 @@ class RelaySession:
         kind = msg.get("type")
         if kind == "setup":
             self.call_sid = msg.get("callSid")
-            kept = {k: self.custom[k] for k in (SAID_IT, TOLD, SINCE_TOLD) if k in self.custom}
-            self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
-            if msg.get("connectionType") == "reconnect":
-                self.custom.update(kept)  # only if the reconnect reaches this same session (see SAID_IT)
             reconnect = msg.get("connectionType") == "reconnect"
+            self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
+            if reconnect:
+                self.custom.update(self._carried)  # only if the reconnect reaches this same session
+            else:
+                self._carried = {}
             self._event(event="reconnect" if reconnect else "session", character=self.custom.get("character"))
             # Conversation Relay speaks the greeting itself (welcomeGreeting); record it as said.
             if msg.get("connectionType") != "reconnect":
@@ -124,16 +122,11 @@ class RelaySession:
 
     async def _answer(self, generation: int) -> None:
         late = False
+        carry = None
         try:
             turn = await asyncio.wait_for(self._respond(dict(self.custom), list(self.history)), self._turn_deadline_s)
             say, handoff = turn.say, turn.handoff
-            if getattr(turn, "said_it", False):
-                self.custom[SAID_IT] = "1"
-            if getattr(turn, "told", False):
-                # Count her replies after the one that told him; the reply that tells him is 0.
-                already = self.custom.get(TOLD) == "1"
-                self.custom[SINCE_TOLD] = str(int(self.custom.get(SINCE_TOLD, "0")) + 1) if already else "0"
-                self.custom[TOLD] = "1"
+            carry = getattr(turn, "carry", None)
         except asyncio.TimeoutError:
             logger.warning("turn over %.0fs call=%s; fallback line", self._turn_deadline_s, self.call_sid)
             say, handoff = None, None
@@ -146,6 +139,9 @@ class RelaySession:
         if generation != self._generation or self.ended:
             logger.info("reply dropped call=%s (caller spoke again, or the session ended)", self.call_sid)
             return  # the caller spoke again, or the session closed, while we waited
+        if carry:  # only for a reply that is actually spoken
+            self.custom.update(carry)
+            self._carried.update(carry)
         fallback = not say and not handoff
         say = say or (None if handoff else self._fallback)
         self._event(event="reply", character=self.custom.get("character"),

@@ -23,7 +23,8 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 | Model adapter | `test_llm.py` | No | Streaming, timing, error handling, JSON mode, text cleanup (dashes become commas), a 5-second client timeout with no SDK retries |
 | Call state | `test_story.py` | No | Three lines; a connection uses one, a failed one does not; no connection after the last line; malformed or tampered state is clamped (property-tested); Elias's fixed return lines for every path; she is given none of the caller's words |
 | Turns | `test_turns.py` | No | Reading the model's JSON reply; connecting, hanging up, ending the call; one retry on an unusable reply; time-limit handoffs |
-| Her rules in code | `test_guards.py` | No | Before he says or guesses it, she never says what he did, who the man was or who her message was for; a guess counts, including a short "me" answer to her question and her own reading of a garbled line (`he_said_it`, in `test_turns.py`); she never asks who is calling. Staged knowledge: exactly one stage note per turn for every combination of guess and turn count |
+| Her stage machine | `test_her.py` | No | The guess (clean, garbled, or judged by her) gets the fixed reversal with no model call; lines that only mention him (excuse me, can you hear me, are you still with me) do not; the ask on his third line and the fixed hint on his fifth; after the telling, the after block only, two replies, then the fixed closing (the message version if he spoke to the Stationmaster); his goodbye closes early; the stage comes from the session, never from her words |
+| Her rules in code | `test_guards.py` | No | Before the guess she never says what he did, who the man was or who her message was for (leak patterns, retried once, then removed); she never asks who is calling or says he knows her voice; hearing the guess in his line |
 | Characters | `test_characters.py`, `test_passenger_prompt.py` | No | Prompt markers and placeholders, no quoted sample lines, version history consistent, key rules present, her prompt under the length limit and free of the facts that are staged |
 | Relay session | `test_conversation_relay.py` | No | Greeting, replies, superseded replies, interruptions keep only what was heard, handoff after the last line, time limit, an 8-second deadline per turn with a fallback line |
 | Wiring panel | `test_call_messages.py`, `test_conversation_relay.py` | No | Session, reconnect, reply time, interruption and handoff events; only allow-listed fields and values are sent, never what anyone said and never the story's state; a failing panel never affects the call |
@@ -98,6 +99,9 @@ These come from code, not the model, so they should be word for word. Everything
 | Back after the third line | Elias | "That's the last line dark. Nearly midnight." Plus "You never did ask for her." if you never did |
 | Asking for a fourth line | Elias | "There are no lines left to give you." |
 | A reply took too long (over 8 seconds) | Anyone | "The line crackled. Say that again?" |
+| He guesses (any of the three ways) | Her | "Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go." (after the last hint: "Yes. You had to be told. ...") |
+| His fifth line with her, still no guess; or his goodbye before that (then she hangs up) | Her | "The man I waited for had your voice." |
+| Third line after the reversal, or his goodbye | Her | "I sat under the clock until the lights went out. Then I went home. Goodbye." (if he spoke to the Stationmaster: "I went home that night. I'm where I chose to be. Goodbye.") |
 | A session reaches three and a half minutes | Anyone | "The line is fading. I'll have to let you go." |
 
 ### What counts as guessing

@@ -254,35 +254,6 @@ async def test_error_and_unknown_messages_do_not_crash():
 
 # --- the guess is stored in the session ------------------------------------------
 
-@dataclass
-class Said:
-    say: str | None
-    handoff: dict | None = None
-    said_it: bool = False
-
-
-async def test_once_a_turn_reports_the_guess_later_turns_carry_it():
-    h = Harness(turns=[Said("Yes. It was for you.", said_it=True), Said("I know.")])
-    s = h.session()
-    await s.handle(setup_msg("passenger"))
-    await s.handle(prompt("Oh, with me?"))
-    await s.wait_idle()
-    await s.handle(prompt("I'm sorry."))
-    await s.wait_idle()
-    assert "said_it" not in h.calls[0][0] and h.calls[1][0].get("said_it") == "1"
-
-
-async def test_a_reconnect_keeps_the_stored_guess_and_a_new_session_does_not():
-    h = Harness(turns=[Said("Yes.", said_it=True), Said("x"), Said("y")])
-    s = h.session()
-    await s.handle(setup_msg("passenger"))
-    await s.handle(prompt("Was it me?"))
-    await s.wait_idle()
-    await s.handle(setup_msg("passenger", connectionType="reconnect", reconnectAttempt=1))
-    assert s.custom.get("said_it") == "1"
-    await s.handle(setup_msg("elias"))
-    assert "said_it" not in s.custom
-
 
 # --- events for the wiring panel ------------------------------------------------
 
@@ -348,21 +319,46 @@ async def test_a_failing_wiring_panel_never_affects_the_call():
     assert [m["token"] for m in h.sent] == ["Reply one."]
 
 
+# --- what a turn carries (her stage) -----------------------------------------------
 
 @dataclass
-class Told:
+class Carry:
     say: str | None
     handoff: dict | None = None
-    said_it: bool = True
-    told: bool = True
+    carry: dict | None = None
 
 
-async def test_the_session_counts_her_replies_after_she_told_him():
-    h = Harness(turns=[Told("Yes. It was for you."), Told("Go."), Told("I heard you.")])
+async def test_what_a_turn_carries_is_kept_for_the_later_turns():
+    h = Harness(turns=[Carry("Yes. It was for you.", carry={"told_at": "1"}), Carry("I know.")])
     s = h.session()
     await s.handle(setup_msg("passenger"))
-    for line in ("Was it me?", "What did your hand mean?", "I'm sorry."):
-        await s.handle(prompt(line))
-        await s.wait_idle()
-    assert [c.get("since_told") for c, _ in h.calls] == [None, "0", "1"]
-    assert h.calls[1][0].get("told") == "1"
+    await s.handle(prompt("Was it me?"))
+    await s.wait_idle()
+    await s.handle(prompt("I'm sorry."))
+    await s.wait_idle()
+    assert "told_at" not in h.calls[0][0] and h.calls[1][0]["told_at"] == "1"
+
+
+async def test_a_reconnect_keeps_what_was_carried_and_a_new_session_does_not():
+    h = Harness(turns=[Carry("Yes.", carry={"told_at": "1"})])
+    s = h.session()
+    await s.handle(setup_msg("passenger"))
+    await s.handle(prompt("Was it me?"))
+    await s.wait_idle()
+    await s.handle(setup_msg("passenger", connectionType="reconnect", reconnectAttempt=1))
+    assert s.custom.get("told_at") == "1"
+    await s.handle(setup_msg("elias"))
+    assert "told_at" not in s.custom
+
+
+async def test_a_dropped_reply_carries_nothing():
+    # He spoke again before the reply was used: nothing it would have stored may count.
+    h = Harness(turns=[Carry("stale", carry={"told_at": "1"}), Carry("fresh")], delay=0.05)
+    s = h.session()
+    await s.handle(setup_msg("passenger"))
+    await s.handle(prompt("first"))
+    await asyncio.sleep(0.01)
+    await s.handle(prompt("second"))
+    await s.wait_idle()
+    assert [m["token"] for m in h.sent] == ["fresh"] and "told_at" not in s.custom
+

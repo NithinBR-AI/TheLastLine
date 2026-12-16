@@ -70,6 +70,17 @@ def prompt_text(key: str) -> str:
     return m.group(1).strip()
 
 
+@lru_cache(maxsize=None)
+def prompt_block(key: str, name: str) -> str:
+    """A stage block from a prompt file, between <!-- NAME START --> and <!-- NAME END -->.
+    The app adds one to her prompt for the stage she is in (engine/her.py)."""
+    text = (PROMPT_DIR / f"{key}.md").read_text(encoding="utf-8")
+    m = re.search(rf"<!-- {re.escape(name)} START -->(.*?)<!-- {re.escape(name)} END -->", text, re.DOTALL)
+    if not m:
+        raise ValueError(f"block {name} missing in prompts/{key}.md")
+    return m.group(1).strip()
+
+
 def system_prompt(key: str, context: str) -> str:
     """The character's prompt with CONTEXT filled in, followed by the reply format."""
     return prompt_text(key).replace("{{context}}", context.strip() or "none") + "\n\n" + format_for(key)

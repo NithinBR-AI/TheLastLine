@@ -1,6 +1,7 @@
 """One turn of a conversation: ask the character's model, read its reply, decide what happens.
 
 Transport-free. The WebSocket route (and the practice line) supply the model call.
+Her turns follow the stage machine in engine/her.py.
 """
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from app.characters import registry
-from app.engine import guards, story
+from app.engine import guards, her, story
 from app.engine.llm import speakable
 
 logger = logging.getLogger(__name__)
@@ -37,8 +38,8 @@ class Turn:
     """What to say, and the handoff to send afterwards (None: the session continues)."""
     say: str | None
     handoff: dict | None = None
-    said_it: bool = False  # she now treats him as having said it; the session stores this
-    told: bool = False     # she has now told him the reversal (this turn or before); the session stores this
+    # Call state the session keeps for the rest of this conversation (her stage: told_at).
+    carry: dict[str, str] | None = None
 
 
 _OBJECT = re.compile(r"\{.*\}", re.DOTALL)
@@ -91,25 +92,26 @@ def time_limit_handoff(custom: dict[str, str]) -> dict:
     return story.handoff(registry.OPERATOR, story.returned(state, key), "time_limit")
 
 
-async def respond(custom: dict[str, str], history: list[dict[str, str]], model_call: ModelCall) -> Turn:
-    key, state = session_parts(custom)
-    base = registry.system_prompt(key, story.context_for(key, state))
-    system = base
-    admitted = False
-    told = False
-    if key == "passenger":
-        admitted = custom.get("said_it") == "1" or guards.caller_has_admitted(history)
-        # Stored by the session, so talking over her cannot undo it (live call, 23:11).
-        told = custom.get("told") == "1" or guards.she_has_told_him(history)
-        since = int(custom["since_told"]) if custom.get("since_told", "").isdigit() else None
-        # What she may know depends on what he has said.
-        system = base + (guards.reversal_note(history, told=told, since=since) if admitted
-                         else guards.her_stage_note(history))
-    reply = None
+def carry_into(custom: dict[str, str], turn: Turn) -> dict[str, str]:
+    """The session's parameters after this turn (what the relay session and the story probe both do)."""
+    return {**custom, **(turn.carry or {})}
+
+
+async def _reply(system: str, history: list[dict[str, str]], model_call: ModelCall) -> ParsedReply | None:
     for _ in range(1 + RETRIES):  # about 1 reply in 40 is empty or unreadable; one retry clears most
         reply = parse_reply(await model_call(system, history))
         if reply is not None and (reply.say or reply.connect or reply.end_call or reply.hang_up):
-            break
+            return reply
+    return None
+
+
+async def respond(custom: dict[str, str], history: list[dict[str, str]], model_call: ModelCall) -> Turn:
+    key, state = session_parts(custom)
+    base = registry.system_prompt(key, story.context_for(key, state))
+    if key == "passenger":
+        return await _her_turn(custom, state, history, model_call, base)
+
+    reply = await _reply(base, history, model_call)
     if reply is None:
         return Turn(None)
 
@@ -127,49 +129,65 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
             return Turn(reply.say or None, story.handoff(None, state, "caller_done"))
         return Turn(reply.say or None)
 
-    if key == "passenger" and not admitted and reply.he_said_it:
-        # The code missed his guess but she heard it (speech recognition garbles it). Ask again with
-        # what she may now tell him; that reply is allowed to say what he did.
-        logger.info("guess heard by her, not by the patterns; asking again with the reversal")
-        system = base + guards.reversal_note(history, now=True)
-        again = parse_reply(await model_call(system, history))
-        if again is not None and again.say:
-            reply, admitted = again, True
-        else:
-            system = base + guards.her_stage_note(history)  # no usable reply: carry on as before the guess
-
-    def broken_now(text: str) -> list[guards.Rule]:
-        # Once he has said it (by any detector), she may say what he did; the other rules still hold.
-        return [r for r in guards.broken_rules(text, history) if not (admitted and r.name == "says what he did")]
-
-    if key == "passenger" and reply.say:
-        broken = broken_now(reply.say)
-        if broken:
-            # Her rules: ask once more with a correction; then remove what still breaks them.
-            retry = parse_reply(await model_call(system + guards.correction_note(broken), history))
-            if retry is not None and retry.say and not broken_now(retry.say):
-                reply = retry
-            else:
-                turn_number = sum(1 for m in history if m["role"] == "user")
-                still = broken_now(reply.say)
-                reply = ParsedReply(say=guards.strip_broken(reply.say, still, turn_number), hang_up=reply.hang_up)
-
-    if key == "passenger" and admitted and reply.say and not told \
-            and not guards.tells_him(reply.say):
-        # Safety net (v9 run 15): he has said it, and this reply would not tell him. Ask once more.
-        logger.info("reversal missing after the guess; asking again")
-        again = parse_reply(await model_call(system + guards.TELL_HIM_NOW, history))
-        if again is not None and again.say and guards.tells_him(again.say) and not broken_now(again.say):
-            reply = again
-
-    if key == "passenger" and reply.hang_up and guards.bare_goodbye(reply.say):
-        # Her last words carry one image, never a bare goodbye (v9 run). Ask once more; keep the hang-up.
-        again = parse_reply(await model_call(system + guards.LAST_LINE_NOW, history))
-        if again is not None and again.say and not guards.bare_goodbye(again.say) and not broken_now(again.say):
-            reply = ParsedReply(say=again.say, hang_up=True)
-
-    told_now = key == "passenger" and admitted and (told or guards.tells_him(reply.say))
     if reply.hang_up:
-        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"),
-                    said_it=admitted, told=told_now)
-    return Turn(reply.say or None, said_it=admitted, told=told_now)
+        return Turn(reply.say or None, story.handoff(registry.OPERATOR, story.returned(state, key), "hang_up"))
+    return Turn(reply.say or None)
+
+
+# --- her turns: the stage machine (engine/her.py) -------------------------------
+
+async def _her_turn(custom: dict[str, str], state: story.CallState, history: list[dict[str, str]],
+                    model_call: ModelCall, base: str) -> Turn:
+    n = her.his_turns(history)
+    told_at = her.told_at(custom)
+    back = story.handoff(registry.OPERATOR, story.returned(state, "passenger"), "hang_up")
+
+    if told_at is not None:
+        # After the telling: two replies of her own, then the fixed closing. His goodbye closes it early.
+        if n - told_at >= her.CLOSE_AFTER or her.says_goodbye(history):
+            return Turn(her.closing_for(state), back)
+        system = base + her.block("after")
+        reply = await _reply(system, history, model_call)
+        if reply is None:
+            return Turn(None)
+        if reply.hang_up:
+            return Turn(her.closing_for(state), back)
+        return Turn(await _guarded(reply.say, history, system, model_call, told=True) or None)
+
+    if guards.guessed(history):
+        return _tell(n)
+    if her.says_goodbye(history) and n <= her.HINT_AT_TURN:
+        # He gives up before the guess and before the hint: the hint is her last word, then she hangs up.
+        return Turn(her.LAST_HINT, back)
+    if n == her.HINT_AT_TURN:
+        return Turn(her.LAST_HINT)
+
+    system = base + her.block("before") + (her.block("ask") if n == her.ASK_AT_TURN else "")
+    reply = await _reply(system, history, model_call)
+    if reply is None:
+        return Turn(None)
+    if reply.he_said_it:
+        # Speech recognition garbles the guess ("Was it me?" arrived as "Oh, with me?"); she heard it.
+        logger.info("guess heard by her, not by the patterns")
+        return _tell(n)
+    say = await _guarded(reply.say, history, system, model_call, told=False)
+    if reply.hang_up:
+        return Turn(say or None, back)
+    return Turn(say or None)
+
+
+def _tell(turn: int) -> Turn:
+    """The reversal: fixed, said the moment the guess is heard, and stored so nothing can undo it."""
+    return Turn(her.reversal(turn), carry={her.TOLD_AT: str(turn)})
+
+
+async def _guarded(say: str, history: list[dict[str, str]], system: str, model_call: ModelCall,
+                   *, told: bool) -> str:
+    """Her rules: ask once more with a correction; then remove what still breaks them."""
+    broken = guards.broken_rules(say, told)
+    if not broken:
+        return say
+    retry = parse_reply(await model_call(system + guards.correction_note(broken), history))
+    if retry is not None and retry.say and not guards.broken_rules(retry.say, told):
+        return retry.say
+    return guards.strip_broken(say, broken, her.his_turns(history))
