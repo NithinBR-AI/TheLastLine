@@ -67,4 +67,15 @@ def test_failures_names_the_callers_whose_beats_were_wrong(story_probe, calls):
 def test_the_written_transcript_says_whether_the_beats_landed(story_probe, calls):
     text = story_probe.as_text("guesses", calls["guesses"])
     assert text.startswith("## guesses") and "You: Was it me?" in text
-    assert text.endswith("Her fixed lines as expected: yes")
+    assert text.endswith("Fixed lines as expected: yes")
+
+
+def test_the_never_asks_ending_is_elias_saying_she_was_never_asked_for(story_probe, calls):
+    assert story_probe.elias_said("never_asks", calls["never_asks"])
+    without = [e for e in calls["never_asks"] if "You never did ask for her." not in e.get("greeting", "")]
+    assert story_probe.failures([("never_asks", without)]) == ["never_asks"]
+
+
+def test_a_caller_who_leaves_with_lines_free_ends_the_call(calls):
+    last = calls["leaves_early"][-1]
+    assert last["caller"] == "No, that's all, goodbye." and last["handoff"]["next"] is None

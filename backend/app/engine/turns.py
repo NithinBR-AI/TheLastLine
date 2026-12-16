@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 ModelCall = Callable[[str, list[dict[str, str]]], Awaitable[str | None]]
 
 NO_LINES_LINE = "There are no lines left to give you."
+KEPT_ON = "kept_on"  # the session keeps this once Elias has been stopped from ending a call with lines left
 RETRIES = 1
 
 
@@ -127,8 +128,15 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
             if state.lines_left <= 0:
                 return Turn(NO_LINES_LINE)
             logger.warning("elias asked to connect to unknown destination %r", reply.connect)
+        # The app owns the line count (story probe 2026-12-16: "No lines left." with one free, and an early
+        # end of the call). No retry: it doubles the wait on a voice call; the fixed line says the true count.
         if reply.end_call:
+            if state.lines_left > 0 and not her.says_goodbye(history) and not custom.get(KEPT_ON):
+                # Once per session: a caller who wants to go ("that's all, thanks") can still leave next turn.
+                return Turn(story.free_lines_line(state), carry={KEPT_ON: "1"})
             return Turn(reply.say or None, story.handoff(None, state, "caller_done"))
+        if state.lines_left > 0 and story.claims_no_lines(reply.say):
+            return Turn(story.free_lines_line(state))
         return Turn(reply.say or None)
 
     if reply.hang_up:

@@ -122,6 +122,23 @@ def context_for(key: str, state: CallState) -> str:
 
 
 _DARK = {1: "That line's gone dark.", 2: "Another line gone dark.", 3: "That's the last line dark."}
+
+# Elias saying the lines are used up. Only plain statements of it: "you've no lines to waste" or
+# "that's all of them on the board tonight" are not (story probe 2026-12-16: "No lines left." with one free).
+_NO_LINES = re.compile(
+    r"\bno\s+(?:more\s+)?lines?\s+(?:left|remaining)\b|\bno\s+more\s+lines\b|\bout\s+of\s+lines\b"
+    r"|\ball\s+(?:the\s+|your\s+|three\s+)*lines\s+(?:are\s+|have\s+been\s+)?(?:gone|used)\b",
+    re.I,
+)
+
+
+def claims_no_lines(say: str | None) -> bool:
+    return bool(_NO_LINES.search((say or "").replace("\u2019", "'")))
+
+
+def free_lines_line(state: CallState) -> str:
+    """Said by the app when Elias wrongly says the lines are used up, or hangs up on a caller with lines left."""
+    return f"You have {_COUNT[state.lines_left]} left. Who shall I put you through to?"
 # Elias's one personal line, on the first return only (owner-approved wording, option a).
 ELIAS_OWN_LINE = "Forty years I've put people through. Never once heard how it ended."
 

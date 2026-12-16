@@ -73,6 +73,7 @@ def test_her_fixed_lines_land_on_every_run(story_probe, calls):
     for name, runs in calls.items():
         for call in runs:
             assert story_probe.beats_heard(call) == story_probe.BEATS[name], story_probe.as_text(name, call)
+            assert story_probe.elias_said(name, call), story_probe.as_text(name, call)
 
 
 def test_replies_are_speakable_and_short(calls):

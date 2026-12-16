@@ -22,7 +22,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 |---|---|---|---|
 | Model adapter | `test_llm.py` | No | Streaming, timing, error handling, JSON mode, text cleanup (dashes become commas), a 5-second client timeout with no SDK retries |
 | Call state | `test_story.py` | No | Three lines; a connection uses one, a failed one does not; no connection after the last line; malformed or tampered state is clamped (property-tested); Elias's fixed return lines for every path; she is given none of the caller's words |
-| Turns | `test_turns.py` | No | Reading the model's JSON reply; connecting, hanging up, ending the call; one retry on an unusable reply; time-limit handoffs |
+| Turns | `test_turns.py` | No | Reading the model's JSON reply; connecting, hanging up, ending the call; one retry on an unusable reply; time-limit handoffs; Elias saying the lines are used up when one is free, or ending the call with lines free and no goodbye (once per session), gets a fixed line with the true count |
 | Her stage machine | `test_her.py` | No | The guess (clean, garbled, or judged by her) gets the fixed reversal with no model call; lines that only mention him (excuse me, can you hear me, are you still with me) do not; the fixed question on his third line and the fixed hint on his fifth; after the telling, the after block only, three replies, then the fixed closing (her reason first if he asks why) (the message version if he spoke to the Stationmaster); his goodbye closes early; the stage comes from the session, never from her words |
 | Her rules in code | `test_guards.py` | No | Before the guess she never says what he did, who the man was or who her message was for (leak patterns, retried once, then removed); she never asks who is calling or says he knows her voice; hearing the guess in his line |
 | Characters | `test_characters.py`, `test_passenger_prompt.py` | No | Prompt markers and placeholders, no quoted sample lines, version history consistent, key rules present, her prompt under the length limit and free of the facts that are staged |
@@ -39,7 +39,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 
 ### Scripted callers
 
-`scripts/story_probe.py` plays whole calls with no Twilio, through the same `turns.respond()` a real call uses. Each caller is a list of lines per visit: one who hears both witnesses and guesses, one who guesses early, one who only gets there after her last hint, one who asks for her first and gives up, one who presses her about the message, and one who never asks for her. Run it from `backend/` before a story change ships and read the transcripts:
+`scripts/story_probe.py` plays whole calls with no Twilio, through the same `turns.respond()` a real call uses. Each caller is a list of lines per visit: one who hears both witnesses and guesses, one who guesses early, one who only gets there after her last hint, one who asks for her first and gives up, one who presses her about the message, one who never asks for her (Elias must close with "You never did ask for her."), and one who leaves with lines still free (the call must end). Run it from `backend/` before a story change ships and read the transcripts:
 
 ```bash
 python scripts/story_probe.py                 # every caller

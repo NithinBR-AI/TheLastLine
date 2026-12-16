@@ -85,7 +85,16 @@ CALLERS: dict[str, list[tuple[str, list[str]]]] = {
         ("conductor", ["Who was the man at the window?", "Goodbye."]),
         ("elias", ["Goodbye."]),
     ],
+    # Leaves with two lines free: the call must end when he says so.
+    "leaves_early": [
+        ("elias", ["The conductor."]),
+        ("conductor", ["Did she get on the train?", "Goodbye."]),
+        ("elias", ["No, that's all, goodbye."]),
+    ],
 }
+
+# Elias's fixed lines a caller must hear (story.greeting_for), where the ending depends on them.
+ELIAS_SAYS: dict[str, str] = {"never_asks": "You never did ask for her."}
 
 # Her fixed lines each caller must hear, in this order (engine/her.py). Her other replies come from the model.
 BEATS: dict[str, list[str]] = {
@@ -95,6 +104,7 @@ BEATS: dict[str, list[str]] = {
     "her_first": [her.ASK, her.LAST_HINT],
     "presses": [her.ASK, her.LAST_HINT],
     "never_asks": [],
+    "leaves_early": [],
 }
 
 
@@ -139,7 +149,14 @@ async def play(script: list[tuple[str, list[str]]], model_call: turns.ModelCall)
 
 def failures(calls: list[tuple[str, list[dict]]]) -> list[str]:
     """The callers whose call strayed from its script or did not hear her fixed lines in order."""
-    return [n for n, call in calls if any("note" in e for e in call) or beats_heard(call) != BEATS[n]]
+    return [n for n, call in calls if any("note" in e for e in call) or beats_heard(call) != BEATS[n]
+            or not elias_said(n, call)]
+
+
+def elias_said(name: str, call: list[dict]) -> bool:
+    """Elias's fixed line for this caller's ending, if it has one, was in one of his greetings."""
+    line = ELIAS_SAYS.get(name)
+    return line is None or any(line in e.get("greeting", "") for e in call if e.get("character") == "elias")
 
 
 def as_text(name: str, call: list[dict]) -> str:
@@ -155,8 +172,8 @@ def as_text(name: str, call: list[dict]) -> str:
         lines += [f"You: {e['caller']}", f"{label} ({e['seconds']}s): {e['reply']}"]
         if e["handoff"]:
             lines.append(f"-> next={e['handoff']['next']} reason={e['handoff']['reason']}")
-    ok = beats_heard(call) == BEATS[name]
-    lines += ["", f"Her fixed lines as expected: {'yes' if ok else 'NO'}"]
+    ok = beats_heard(call) == BEATS[name] and elias_said(name, call)
+    lines += ["", f"Fixed lines as expected: {'yes' if ok else 'NO'}"]
     return "\n".join(lines)
 
 

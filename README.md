@@ -155,7 +155,7 @@ Browser (call page)                           Phone
 
 ## Testing
 
-443 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script (with transcript logging, `LOG_TRANSCRIPTS`, turned on only for the test). See [`docs/testing.md`](docs/testing.md).
+458 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script (with transcript logging, `LOG_TRANSCRIPTS`, turned on only for the test). See [`docs/testing.md`](docs/testing.md).
 
 ---
 

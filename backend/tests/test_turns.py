@@ -79,6 +79,54 @@ async def test_elias_ends_the_call():
     assert t.say == "Goodnight." and t.handoff["next"] is None and t.handoff["reason"] == "caller_done"
 
 
+# --- Elias and the line count: the app owns it (story probe 2026-12-16) -------
+
+ONE_LEFT = story.connect(story.connect(CallState(), "conductor", "a"), "stationmaster", "b")
+
+
+@pytest.mark.parametrize("say", ["No lines left.", "There are no more lines.", "You're out of lines.",
+                                 "All three lines are gone.", "No lines left, I'm afraid."])
+async def test_elias_saying_the_lines_are_used_up_with_one_free_gets_the_true_count(say):
+    t = await turns.respond(custom(state=ONE_LEFT), history("The conductor again."), model({"say": say}))
+    assert t == turns.Turn("You have one line left. Who shall I put you through to?")
+
+
+async def test_the_true_count_is_said_as_it_is():
+    two_left = story.connect(CallState(), "conductor", "a")
+    t = await turns.respond(custom(state=two_left), history("x"), model({"say": "No lines left."}))
+    assert t.say == "You have two lines left. Who shall I put you through to?"
+
+
+@pytest.mark.parametrize("say", ["You've no lines to waste tonight.", "That's all of them on the board tonight.",
+                                 "Who are you trying to reach?", "The line's gone dark."])
+async def test_other_talk_about_lines_is_left_alone(say):
+    t = await turns.respond(custom(state=ONE_LEFT), history("x"), model({"say": say}))
+    assert t == turns.Turn(say)
+
+
+async def test_with_no_lines_left_saying_so_is_true_and_stands():
+    full = CallState(lines_used=3, connections=[story.Connection("conductor", "a")] * 3)
+    t = await turns.respond(custom(state=full), history("x"), model({"say": "No lines left."}))
+    assert t == turns.Turn("No lines left.")
+
+
+async def test_elias_ending_the_call_with_lines_free_is_stopped_once():
+    t = await turns.respond(custom(state=ONE_LEFT), history("The conductor again."),
+                            model({"say": "That's all of them.", "end_call": True}))
+    assert t.say == "You have one line left. Who shall I put you through to?" and t.handoff is None
+    assert t.carry == {turns.KEPT_ON: "1"}
+    # Next turn in the same session: he ends it again, and this time it ends.
+    again = await turns.respond(turns.carry_into(custom(state=ONE_LEFT), t), history("No, that's all, thanks."),
+                                model({"say": "Goodnight.", "end_call": True}))
+    assert again.say == "Goodnight." and again.handoff["next"] is None
+
+
+@pytest.mark.parametrize("line", ["Goodbye.", "That's all, goodbye.", "Bye then."])
+async def test_a_caller_who_says_goodbye_is_let_go_with_lines_free(line):
+    t = await turns.respond(custom(state=ONE_LEFT), history(line), model({"say": "Goodnight.", "end_call": True}))
+    assert t.say == "Goodnight." and t.handoff["next"] is None
+
+
 async def test_elias_prompt_has_context_and_reply_format():
     seen = []
     await turns.respond(custom(), history(), model({"say": "x"}, seen))
