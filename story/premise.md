@@ -1,6 +1,6 @@
 # Premise (v2)
 
-Status: **Draft for owner review (2026-12-10).** Replaces v1, which said the caller knows what he did and the story "is not a mystery". Nothing in the prompts, page or code changes until the owner approves this page.
+Status: **Approved and shipped.** Replaces v1, which said the caller knows what he did and the story "is not a mystery". Since 2026-12-11 her stages and the lines that must land are owned by code (`backend/app/engine/her.py`).
 
 ## Why v2
 

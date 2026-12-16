@@ -8,6 +8,7 @@ For a call the browser places (outgoing), messages go to the parent call SID: th
 TwiML App answers, which is also the callSid in each Conversation Relay setup message.
 
 Best effort: the board is decoration. A failed or slow send is logged and never touches the call.
+Phone calls have no page, so nothing is sent for them (has_page).
 """
 from __future__ import annotations
 
@@ -79,6 +80,12 @@ def twilio_sender(account_sid: str, api_key_sid: str, api_key_secret: str) -> Se
         client.calls(call_sid).user_defined_messages.create(content=content)
 
     return send
+
+
+def has_page(caller: str | None) -> bool:
+    """Whether the caller has a call page to update. A browser call comes from "client:<identity>"
+    (the Voice SDK); a phone call comes from a number, has no page, and would only log failed sends."""
+    return isinstance(caller, str) and caller.startswith("client:")
 
 
 async def _send(call_sid: str | None, content: str | None, sender: Sender | None, what: str) -> None:

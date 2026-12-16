@@ -16,6 +16,15 @@ def custom(character: str, state: CallState) -> dict[str, str]:
     return {"character": character, "state": state.to_param()}
 
 
+@pytest.mark.parametrize(("caller", "page"), [
+    ("client:caller-0123456789ab", True),  # the Voice SDK in the browser
+    ("+15555550100", False),               # a phone
+    ("", False), (None, False), (123, False),
+])
+def test_only_a_browser_caller_has_a_page(caller, page):
+    assert call_messages.has_page(caller) is page
+
+
 @pytest.mark.parametrize(("path", "character", "used"), [
     ([], "elias", 0),
     (["conductor"], "conductor", 1),

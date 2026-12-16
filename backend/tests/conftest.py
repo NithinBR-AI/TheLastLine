@@ -17,7 +17,6 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
 PROMPT_FILE = BACKEND / "app" / "characters" / "prompts" / "passenger.md"
-SCENARIO_DIR = ROOT / "story" / "test-transcripts"
 
 
 def pytest_collection_modifyitems(config, items):
@@ -56,9 +55,9 @@ def prompt_text(prompt_file_text: str) -> str:
 
 
 @pytest.fixture(scope="session")
-def bench() -> ModuleType:
-    """The P0 benchmark script, imported by path (scripts/ is not a package)."""
-    spec = importlib.util.spec_from_file_location("bench_models", BACKEND / "scripts" / "bench_models.py")
+def story_probe() -> ModuleType:
+    """The scripted-caller script, imported by path (scripts/ is not a package)."""
+    spec = importlib.util.spec_from_file_location("story_probe", BACKEND / "scripts" / "story_probe.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)  # type: ignore[union-attr]
     return module

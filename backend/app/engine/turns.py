@@ -93,7 +93,9 @@ def time_limit_handoff(custom: dict[str, str]) -> dict:
 
 
 def carry_into(custom: dict[str, str], turn: Turn) -> dict[str, str]:
-    """The session's parameters after this turn (what the relay session and the story probe both do)."""
+    """The session's parameters after this turn, as a relay session keeps them. For callers that play turns
+    without a relay session (scripts/story_probe.py); the session itself also remembers what was carried
+    for a reconnect, so it merges in place (voice/conversation_relay.py)."""
     return {**custom, **(turn.carry or {})}
 
 

@@ -118,7 +118,7 @@ def test_env_template_has_no_real_values_for_secrets():
 def test_env_template_safety_flags_default_off():
     values = _template_values()
     assert values["ALLOW_UNSIGNED_LOCAL"] == "false"
-    assert values["ENABLE_DIAGNOSTICS"] == "false"
+    assert values["LOG_TRANSCRIPTS"] == "false"
 
 
 def _env_names_read_by_code() -> set[str]:

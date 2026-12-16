@@ -254,8 +254,8 @@ def open_relay(client):
 REAL_SID = "CA" + "0123456789abcdef" * 2
 
 
-def setup(character="elias", state=None, call_sid="CA1"):
-    return json.dumps({"type": "setup", "callSid": call_sid,
+def setup(character="elias", state=None, call_sid="CA1", caller="client:caller-0123456789ab"):
+    return json.dumps({"type": "setup", "callSid": call_sid, "from": caller,
                        "customParameters": {"character": character, "state": (state or story.CallState()).to_param()}})
 
 
@@ -339,6 +339,16 @@ def test_the_wiring_panel_hears_each_session_with_its_voice(env, client, fake_mo
                         "voice": "JBFqnCBsd6RMkjVDRZzb", "provider": "ElevenLabs", "language": "en-GB"}
     assert wires[1]["event"] == "reply" and wires[1]["character"] == "conductor"
     assert not any("Hello" in c or "reach" in c for _, c in switchboard_sends)  # nothing anyone said
+
+
+def test_a_phone_call_gets_no_page_updates(env, client, fake_model, switchboard_sends):
+    # A phone call has no page: sending would only fail and log a warning on every event.
+    env()
+    with open_relay(client) as ws:
+        ws.send_text(setup("conductor", story.connect(story.CallState(), "conductor", "x"), REAL_SID, "+15555550100"))
+        ws.send_text(say("Hello?"))
+        assert json.loads(ws.receive_text())["type"] == "text"
+    assert switchboard_sends == []
 
 
 def test_no_switchboard_update_without_a_twilio_api_key(env, client, fake_model, switchboard_sends):

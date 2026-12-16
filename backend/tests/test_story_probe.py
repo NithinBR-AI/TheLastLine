@@ -1,0 +1,70 @@
+"""The scripted callers (scripts/story_probe.py), played offline with a stub model.
+
+The stub routes Elias where each script asks and lets witnesses hang up on goodbye, so these tests
+check the scripts themselves and the fixed lines the engine owns; tests/test_passenger_live.py
+plays the same callers on the real model.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+
+import pytest
+
+from app.characters import protocol
+
+
+def stub_for(script):
+    """Elias connects on the last line of each of his visits, to the next character in the script."""
+    routes = {}
+    for i, (who, lines) in enumerate(script):
+        if who == "elias":
+            routes[lines[-1]] = script[i + 1][0] if i + 1 < len(script) else None
+
+    async def model_call(system, history):
+        line = history[-1]["content"]
+        if protocol.OPERATOR_FORMAT in system:
+            if line not in routes:
+                return json.dumps({"say": "Go on.", "connect": None, "end_call": False})
+            to = routes[line]
+            return json.dumps({"say": "Connecting you.", "connect": to, "end_call": to is None})
+        if protocol.PASSENGER_FORMAT in system:
+            return json.dumps({"say": "I'm here.", "hang_up": False, "he_said_it": False})
+        return json.dumps({"say": "I remember.", "hang_up": line in {"Goodbye.", "Bye."}})
+
+    return model_call
+
+
+@pytest.fixture(scope="module")
+def calls(story_probe):
+    return {name: asyncio.run(story_probe.play(script, stub_for(script)))
+            for name, script in story_probe.CALLERS.items()}
+
+
+def test_every_caller_has_expected_beats(story_probe):
+    assert set(story_probe.BEATS) == set(story_probe.CALLERS)
+
+
+def test_each_script_is_followed_to_the_end_of_the_call(story_probe, calls):
+    for name, call in calls.items():
+        assert [e["note"] for e in call if "note" in e] == [], name
+        assert call[-1]["handoff"]["next"] is None, f"{name}: the call should end with Elias"
+
+
+def test_each_caller_hears_her_fixed_lines_in_order(story_probe, calls):
+    for name, call in calls.items():
+        assert story_probe.beats_heard(call) == story_probe.BEATS[name], name
+
+
+def test_failures_names_the_callers_whose_beats_were_wrong(story_probe, calls):
+    good = list(calls.items())
+    assert story_probe.failures(good) == []
+    missing_reversal = [e for e in calls["guesses"] if story_probe.her.REVERSAL not in e.get("reply", "")]
+    strayed = calls["her_first"] + [{"note": "expected elias, got passenger"}]
+    assert story_probe.failures([("guesses", missing_reversal), ("her_first", strayed)]) == ["guesses", "her_first"]
+
+
+def test_the_written_transcript_says_whether_the_beats_landed(story_probe, calls):
+    text = story_probe.as_text("guesses", calls["guesses"])
+    assert text.startswith("## guesses") and "You: Was it me?" in text
+    assert text.endswith("Her fixed lines as expected: yes")

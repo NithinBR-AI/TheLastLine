@@ -23,20 +23,30 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 | Model adapter | `test_llm.py` | No | Streaming, timing, error handling, JSON mode, text cleanup (dashes become commas), a 5-second client timeout with no SDK retries |
 | Call state | `test_story.py` | No | Three lines; a connection uses one, a failed one does not; no connection after the last line; malformed or tampered state is clamped (property-tested); Elias's fixed return lines for every path; she is given none of the caller's words |
 | Turns | `test_turns.py` | No | Reading the model's JSON reply; connecting, hanging up, ending the call; one retry on an unusable reply; time-limit handoffs |
-| Her stage machine | `test_her.py` | No | The guess (clean, garbled, or judged by her) gets the fixed reversal with no model call; lines that only mention him (excuse me, can you hear me, are you still with me) do not; the ask on his third line and the fixed hint on his fifth; after the telling, the after block only, two replies, then the fixed closing (the message version if he spoke to the Stationmaster); his goodbye closes early; the stage comes from the session, never from her words |
+| Her stage machine | `test_her.py` | No | The guess (clean, garbled, or judged by her) gets the fixed reversal with no model call; lines that only mention him (excuse me, can you hear me, are you still with me) do not; the ask on his third line and the fixed hint on his fifth; after the telling, the after block only, three replies, then the fixed closing (her reason first if he asks why) (the message version if he spoke to the Stationmaster); his goodbye closes early; the stage comes from the session, never from her words |
 | Her rules in code | `test_guards.py` | No | Before the guess she never says what he did, who the man was or who her message was for (leak patterns, retried once, then removed); she never asks who is calling or says he knows her voice; hearing the guess in his line |
 | Characters | `test_characters.py`, `test_passenger_prompt.py` | No | Prompt markers and placeholders, no quoted sample lines, version history consistent, key rules present, her prompt under the length limit and free of the facts that are staged |
 | Relay session | `test_conversation_relay.py` | No | Greeting, replies, superseded replies, interruptions keep only what was heard, handoff after the last line, time limit, an 8-second deadline per turn with a fallback line |
 | Wiring panel | `test_call_messages.py`, `test_conversation_relay.py` | No | Session, reconnect, reply time, interruption and handoff events; only allow-listed fields and values are sent, never what anyone said and never the story's state; a failing panel never affects the call |
 | Switchboard updates | `test_call_messages.py` | No | Each session start sends one message to the caller's page (who is on the line, lines used) and nothing the caller said; only real Twilio call SIDs, never the practice line; a failed send is logged by error type and never touches the call. Tests never call Twilio |
 | Calling routes | `test_inbound.py` | No | Twilio signatures on every request and handshake, access code and token grants, TwiML for each character, handoffs to the next session, the call page never naming her |
-| App basics | `test_app_basics.py` | No | `/health` answers; unknown routes are 404 |
-| Host checks | `test_diagnostics.py` | No | Spike S0 routes are off by default and never return sensitive headers |
+| App basics | `test_app_basics.py` | No | `/health` answers; unknown routes are 404; `vercel.json` matches the entrypoint and the plan's time limit |
 | Architecture | `test_architecture.py` | No | Import direction between packages; only `engine/llm.py` imports the OpenAI SDK; the app runs without local-only tools |
 | Repo hygiene | `test_repo_hygiene.py` | No | No secrets, `.env`, caches or run output tracked; `.env.example` lists exactly the variables the code reads; README paths exist |
-| Scenarios and tooling | `test_scenarios.py`, `test_bench.py`, `test_narrative_checks.py` | No | The caller scenarios, the benchmark script, and the reply checkers used by live tests |
+| Scripted callers | `test_story_probe.py`, `test_narrative_checks.py` | No | Each caller in `scripts/story_probe.py`, played with a stub model, follows its script to the end of the call and hears her fixed lines in order; the reply checkers used by live tests |
 | Elias, live | `test_elias_live.py` | Yes | Routing on loose descriptions and speech-recognition slips; no connection without a description; never names her; never hints at story facts |
-| Her, live | `test_passenger_live.py` | Yes | Her behaviour on the caller scenarios, through the same path as a real call (JSON replies and her guards) |
+| Whole calls, live | `test_passenger_live.py` | Yes | The scripted callers on the real model, through the same path as a real call: every call follows its script, her fixed lines land on every run, and her own replies keep her rules |
+
+### Scripted callers
+
+`scripts/story_probe.py` plays whole calls with no Twilio, through the same `turns.respond()` a real call uses. Each caller is a list of lines per visit: one who hears both witnesses and guesses, one who guesses early, one who only gets there after her last hint, one who asks for her first and gives up, one who presses her about the message, and one who never asks for her. Run it from `backend/` before a story change ships and read the transcripts:
+
+```bash
+python scripts/story_probe.py                 # every caller
+python scripts/story_probe.py guesses never_asks
+```
+
+It prints each call, says whether her fixed lines landed as expected, and writes the run to `backend/runs/story/` (gitignored). It exits with status 1 if any call strayed from its script or her fixed lines were wrong, so it can be used as a check.
 
 ### How live tests decide
 
@@ -47,11 +57,14 @@ The model is not deterministic, so live tests check **rates** over several runs 
 | Elias routes correctly | at least 85% |
 | Elias connects with no description given | at most one run in three |
 | Elias calls her "the passenger" | never |
-| Unusable replies (after one retry) | at most 3% |
-| She says what the caller did, before he admits it | in her first reply never; otherwise at most 6% |
-| She claims to know another call, invents objects | at most 2% each |
-| Stage directions or line breaks reach speech | never |
-| Most repeated sentence across her calls | at most one reply in eight |
+| Elias's unusable replies (after one retry) | at most 3% |
+| A scripted call strays from its script, or a reply falls back | never |
+| Her fixed lines (reversal, last hint, closing) missing or out of order | never |
+| Her own replies break her rules (`guards.broken_rules`) | never |
+| She asks who is calling, or says she arranged the call | never |
+| She asks more than one question in a reply | at most 5% |
+| Stage directions, line breaks or replies over 60 words reach speech | never |
+| Most repeated sentence in her own replies | at most one reply in eight |
 
 If a live test fails, read the reply before changing a limit. It may be a real regression, or noise at the edge of a limit. The checkers in `tests/narrative_checks.py` and `app/engine/guards.py` match known failure patterns; they cannot judge whether a reply sounds right. That needs a person reading transcripts, and a person on a call.
 
@@ -60,7 +73,7 @@ If a live test fails, read the reply before changing a limit. It may be a real r
 - A new package under `app/` gets an entry in `FORBIDDEN` in `test_architecture.py`.
 - A new environment variable read by the code must be added to `backend/.env.example`, or `test_repo_hygiene.py` fails.
 - A new or changed prompt keeps the markers, one `{{context}}` placeholder, no quoted sample lines and a version row; add its tricky phrasings to the matching live test.
-- A new stage note for her goes into `guards.STAGE_NOTES`; the one-note-per-turn test then covers it.
+- A change to her stages or fixed lines (`engine/her.py`) updates `BEATS` in `scripts/story_probe.py`; a new kind of caller goes into its `CALLERS`.
 
 ---
 

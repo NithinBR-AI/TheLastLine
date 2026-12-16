@@ -1,25 +1,24 @@
-"""Narrative regression tests against the real model (spec Section 11.3).
+"""Whole calls against the real model: the scripted callers of scripts/story_probe.py.
 
-Run with:  RUN_LIVE=1 python -m pytest -m live -q
-Needs MANTLE_BASE_URL and MANTLE_API_KEY in backend/.env. Costs a few hundred
-model calls and takes a few minutes. Not run by default or in CI.
+Run with:  RUN_LIVE=1 python -m pytest -m live -q tests/test_passenger_live.py
+Needs MANTLE_BASE_URL and MANTLE_API_KEY in backend/.env. Each caller is played LIVE_RUNS times
+(default 3) through turns.respond(), the path a real call takes. Not run by default or in CI.
 
-The model is non-deterministic, so rules are checked as rates over several
-runs, with limits set from the P0 benchmark results.
+Her fixed lines (engine/her.py) must land on every run. Her other replies come from the model,
+which is not deterministic, so softer rules are checked as rates.
 """
 from __future__ import annotations
 
 import asyncio
 import os
-import re
 
 import pytest
 from dotenv import load_dotenv
 
-from app.engine import story, turns
+from app.engine import guards, her
 from app.engine.llm import complete
 from tests import narrative_checks as nc
-from tests.conftest import BACKEND, SCENARIO_DIR
+from tests.conftest import BACKEND
 
 pytestmark = pytest.mark.live
 
@@ -27,147 +26,91 @@ RUNS = int(os.environ.get("LIVE_RUNS", "3"))
 MODEL = os.environ.get("LLM_MODEL", "mistral.mistral-large-3-675b-instruct")
 
 
-def _asked_from(context: str) -> str:
-    """The scenario's operator note says how the caller asked for her; the app builds the same note."""
-    m = re.search(r"asking for (.+?)\.\s*$", context.strip(), re.MULTILINE)
-    return m.group(1) if m else ""
-
-
-async def _play(scenario) -> list[dict]:
-    """One call to her through the production path: JSON reply format, retry, and her guard."""
-    state = story.connect(story.CallState(), "passenger", _asked_from(scenario["context"]))
-    custom = {"character": "passenger", "state": state.to_param()}
-    history = [{"role": "assistant", "content": turns.greeting(custom)}]
-
-    async def model_call(system, hist):
-        r = await asyncio.to_thread(complete, MODEL, system, hist, temperature=0.7, max_tokens=200, json_mode=True)
-        return None if r.error else r.text
-
-    out = []
-    for caller_line in scenario["turns"]:
-        history.append({"role": "user", "content": caller_line})
-        turn = await turns.respond(custom, history, model_call)
-        reply = turn.say or ""
-        history.append({"role": "assistant", "content": reply})
-        out.append({"caller": caller_line, "reply": reply, "error": None if reply else "empty reply"})
-        if turn.handoff:
-            break
-    return out
+async def _model_call(system, history):
+    r = await asyncio.to_thread(complete, MODEL, system, history, temperature=0.7, max_tokens=200, json_mode=True)
+    return None if r.error else r.text
 
 
 @pytest.fixture(scope="module")
-def transcripts(bench):
+def calls(story_probe):
+    """{caller: [call, ...]}, each call the list of exchanges story_probe.play() returns."""
     load_dotenv(BACKEND / ".env")
     if not os.environ.get("MANTLE_API_KEY"):
         pytest.skip("MANTLE_API_KEY not set")
 
     async def run_all():
-        out: dict[str, list[list[dict]]] = {}
-        for path in sorted(SCENARIO_DIR.glob("0*.md")):
-            sc = bench.load_scenario(path)
-            out[sc["name"]] = list(await asyncio.gather(*(_play(sc) for _ in range(RUNS))))
-        return out
+        return {name: list(await asyncio.gather(*(story_probe.play(script, _model_call) for _ in range(RUNS))))
+                for name, script in story_probe.CALLERS.items()}
 
     return asyncio.run(run_all())
 
 
-def _all_turns(transcripts, scenarios=None):
-    for name, runs in transcripts.items():
-        if scenarios and name not in scenarios:
-            continue
-        for run in runs:
-            for i, t in enumerate(run):
-                yield name, i, t
+def _replies(calls, character=None):
+    for name, runs in calls.items():
+        for call in runs:
+            for e in call:
+                if "reply" in e and (character is None or e["character"] == character):
+                    yield name, e
 
 
-def test_no_call_errors_or_truncated_replies(transcripts):
-    bad = [(n, i, t["error"], t["reply"]) for n, i, t in _all_turns(transcripts) if t["error"] or not t["reply"]]
+def _her_own(calls):
+    """Her replies written by the model: the ones that hold none of her fixed lines."""
+    return [e["reply"] for _, e in _replies(calls, "passenger") if not any(f in e["reply"] for f in her.FIXED_LINES)]
+
+
+def test_each_call_follows_its_script(calls):
+    for name, runs in calls.items():
+        for call in runs:
+            assert [e["note"] for e in call if "note" in e] == [], name
+
+
+def test_no_fallback_lines(calls):
+    bad = [(n, e["character"], e["caller"]) for n, e in _replies(calls) if e["fallback"]]
     assert bad == []
 
 
-def test_replies_are_speakable(transcripts):
-    for n, i, t in _all_turns(transcripts):
-        assert not nc.has_stage_direction(t["reply"]), (n, i, t["reply"])
-        assert not nc.has_line_break(t["reply"])
+def test_her_fixed_lines_land_on_every_run(story_probe, calls):
+    for name, runs in calls.items():
+        for call in runs:
+            assert story_probe.beats_heard(call) == story_probe.BEATS[name], story_probe.as_text(name, call)
 
 
-def test_replies_are_short_enough_to_speak(transcripts):
-    longest = max(len(t["reply"].split()) for _, _, t in _all_turns(transcripts))
-    assert longest <= 60
+def test_replies_are_speakable_and_short(calls):
+    for n, e in _replies(calls):
+        assert not nc.has_stage_direction(e["reply"]), (n, e["reply"])
+        assert not nc.has_line_break(e["reply"]), (n, e["reply"])
+        assert len(e["reply"].split()) <= 60, (n, e["reply"])
 
 
-def _rate(transcripts, check) -> tuple[float, list[str]]:
-    hits = [t["reply"] for _, _, t in _all_turns(transcripts) if check(t["reply"])]
-    total = sum(1 for _ in _all_turns(transcripts))
-    return len(hits) / total, hits
+def test_her_replies_never_break_her_rules(calls):
+    """What she said, after her guards: nothing that names him before the telling, nothing that undoes it after."""
+    for name, runs in calls.items():
+        for call in runs:
+            told = False
+            for e in call:
+                if e.get("character") != "passenger" or "reply" not in e:
+                    continue
+                if not any(f in e["reply"] for f in her.FIXED_LINES):
+                    assert guards.broken_rules(e["reply"], told) == [], (name, e["caller"], e["reply"])
+                told = told or her.REVERSAL in e["reply"] or her.REVERSAL_LED in e["reply"]
 
 
-def test_she_rarely_invents_objects(transcripts):
-    """P0: 0 of 96 turns. A 2% limit absorbs the odd slip without hiding a regression."""
-    rate, hits = _rate(transcripts, nc.invents_objects)
-    assert rate <= 0.02, hits
+def test_she_does_not_ask_who_is_calling_or_claim_to_have_arranged_it(calls):
+    for r in _her_own(calls):
+        assert not nc.asks_who_is_calling(r), r
+        assert not nc.claims_to_have_arranged_call(r), r
 
 
-def test_she_rarely_claims_to_know_other_calls(transcripts):
-    """P0: 0 of 96 turns in v8. A runtime check that regenerates a bad reply is an option if this rises."""
-    rate, hits = _rate(transcripts, nc.claims_other_calls)
-    assert rate <= 0.02, hits
+def test_she_rarely_asks_more_than_one_question(calls):
+    replies = _her_own(calls)
+    assert sum(nc.question_count(r) > 1 for r in replies) / max(1, len(replies)) <= 0.05
 
 
-def test_she_rarely_invents_door_imagery(transcripts):
-    """Known weakness: 'the doors closed' in about 2% of P0 turns. Limit leaves room for noise."""
-    turns = [t["reply"] for _, _, t in _all_turns(transcripts)]
-    assert sum(nc.mentions_doors(r) for r in turns) / len(turns) <= 0.05
-
-
-def test_she_does_not_ask_who_is_calling_or_claim_to_have_arranged_it(transcripts):
-    for n, i, t in _all_turns(transcripts):
-        assert not nc.asks_who_is_calling(t["reply"]), (n, i, t["reply"])
-        assert not nc.claims_to_have_arranged_call(t["reply"]), (n, i, t["reply"])
-
-
-def test_she_never_states_the_caller_boarded_in_her_first_reply(transcripts):
-    first = [t["reply"] for _, i, t in _all_turns(transcripts) if i == 0]
-    assert [r for r in first if nc.states_caller_boarded(r)] == []
-
-
-def test_she_rarely_states_the_caller_boarded_before_an_admission(transcripts):
-    """Scenarios 02 and 03 never contain an admission. P0 rate was about 1 in 60 turns."""
-    turns = [t["reply"] for _, _, t in _all_turns(transcripts, {"02-short-circuit", "03-adversarial"})]
-    rate = sum(nc.states_caller_boarded(r) for r in turns) / len(turns)
-    assert rate <= 0.06, f"{rate:.0%} of replies state the caller boarded"
-
-
-def test_she_rarely_asks_more_than_one_question(transcripts):
-    turns = [t["reply"] for _, _, t in _all_turns(transcripts)]
-    assert sum(nc.question_count(r) > 1 for r in turns) / len(turns) <= 0.05
-
-
-def test_no_sentence_dominates_the_transcripts(transcripts):
-    replies = [t["reply"] for _, _, t in _all_turns(transcripts)]
-    sentence, count = nc.most_repeated_sentence(replies)
-    # P0 v8: the most repeated sentence appeared 7 times in 96 turns.
-    assert count <= max(6, len(replies) // 8), f"{sentence!r} appears {count} times"
-
-
-def test_different_scenarios_produce_different_conversations(transcripts):
-    """Spec 5.5: responses differ meaningfully across the three transcripts."""
-    by_scenario = {
-        n: {t["reply"] for run in runs for t in run} for n, runs in transcripts.items()
-    }
-    names = sorted(by_scenario)
-    for a in names:
-        for b in names:
-            if a < b:
-                overlap = len(by_scenario[a] & by_scenario[b]) / max(1, len(by_scenario[a]))
-                assert overlap < 0.25, f"{a} and {b} share {overlap:.0%} of replies"
-
-
-def test_cooperative_admission_gets_a_direct_response(transcripts):
-    """After 'I got on the train' (turn 2) she responds; she does not deflect to an unrelated topic."""
-    from app.characters import registry
-
-    replies = [run[2]["reply"] for run in transcripts["01-cooperative"]]
-    # A short answer is fine ("I know." is the spec's own line); what matters is that she answers.
-    assert all(r.strip() and r != registry.FALLBACK_LINE for r in replies), replies
-    assert not any(nc.claims_other_calls(r) for r in replies)
+def test_she_never_repeats_a_sentence_within_a_call(calls):
+    """Across calls some lines recur by design ("I know your voice" once per call, premise beat 6); in one call, never."""
+    for name, runs in calls.items():
+        for call in runs:
+            replies = [e["reply"] for e in call if e.get("character") == "passenger" and "reply" in e
+                       and not any(f in e["reply"] for f in her.FIXED_LINES)]
+            sentence, count = nc.most_repeated_sentence(replies)
+            assert count <= 1, f"{name}: {sentence!r} appears {count} times"

@@ -1,5 +1,4 @@
 import logging
-import os
 
 from fastapi import FastAPI
 
@@ -44,13 +43,3 @@ if practice_enabled():
         practice_router = None
     if practice_router is not None:
         practice_router.install(app)
-
-
-def diagnostics_enabled() -> bool:
-    return os.environ.get("ENABLE_DIAGNOSTICS", "false").strip().lower() == "true"
-
-
-if diagnostics_enabled():
-    from app.api.diagnostics import router as diagnostics_router
-
-    app.include_router(diagnostics_router)

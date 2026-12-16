@@ -159,6 +159,10 @@ async def relay(ws: WebSocket) -> None:
     )
     updates: set[asyncio.Task] = set()  # keep references so pending sends are not garbage-collected
 
+    def page_sender() -> call_messages.Sender | None:
+        """Updates for the call page go only to a browser caller; a phone call has no page."""
+        return sender if call_messages.has_page(session.caller) else None
+
     def background(coro) -> None:
         task = asyncio.create_task(coro)
         updates.add(task)
@@ -169,7 +173,7 @@ async def relay(ws: WebSocket) -> None:
         if event.get("event") == "session" and event.get("character") in registry.CHARACTERS:
             event = {**event, "provider": s.tts_provider, "language": s.tts_language,
                      "voice": getattr(s, registry.get(event["character"]).voice_setting) or "default"}
-        background(call_messages.send_wire(session.call_sid, event, sender))
+        background(call_messages.send_wire(session.call_sid, event, page_sender()))
 
     session = RelaySession(
         on_event=on_event,
@@ -201,7 +205,7 @@ async def relay(ws: WebSocket) -> None:
             await session.handle(message)
             if message.get("type") == "setup":
                 # Move the switchboard on the caller's page, in the background so the call never waits.
-                background(call_messages.send_switchboard(session.call_sid, session.custom, sender))
+                background(call_messages.send_switchboard(session.call_sid, session.custom, page_sender()))
             # The clock starts once setup says who is on the line, so a time-out knows where to hand back.
             if timer is None and message.get("type") == "setup":
                 logger.info(

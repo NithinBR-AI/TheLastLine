@@ -74,6 +74,7 @@ class RelaySession:
         self.started = clock()
         self.history: list[dict[str, str]] = []
         self.call_sid: str | None = None
+        self.caller: str | None = None  # the setup's "from": "client:<identity>" for the browser, a number by phone
         self.custom: dict[str, str] = {}
         self.ended = False
         self._generation = 0
@@ -87,6 +88,7 @@ class RelaySession:
         kind = msg.get("type")
         if kind == "setup":
             self.call_sid = msg.get("callSid")
+            self.caller = msg.get("from") if isinstance(msg.get("from"), str) else None
             reconnect = msg.get("connectionType") == "reconnect"
             self.custom = {str(k): str(v) for k, v in (msg.get("customParameters") or {}).items()}
             if reconnect:
