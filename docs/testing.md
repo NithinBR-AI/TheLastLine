@@ -39,7 +39,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 
 ### Scripted callers
 
-`scripts/story_probe.py` plays whole calls with no Twilio, through the same `turns.respond()` a real call uses. Each caller is a list of lines per visit: one who hears both witnesses and guesses, one who guesses early, one who only gets there after her last hint, one who asks for her first and gives up, one who presses her about the message, one who never asks for her (Elias must close with "You never did ask for her."), and one who leaves with lines still free (the call must end). Run it from `backend/` before a story change ships and read the transcripts:
+`scripts/story_probe.py` plays whole calls with no Twilio, through the same `turns.respond()` a real call uses. Each caller is a list of lines per visit: one who hears both witnesses and guesses, one who guesses early, one who only gets there after her last hint, one who asks for her first and gives up, one who presses her about the message, one who never asks for her (Elias must close with "You never did ask for her."), one who leaves with lines still free (the call must end), and one who plainly asks for the man three ways (Elias must say there is no line to him, and connect no one). Two more use the lines as speech recognition actually delivered them on live calls: `misheard` (the clues must still land once he repeats, and Elias must not answer "walked on a plane" with "no line to him") and `her_misheard` (her garbled lines must never set off the reversal). Run it from `backend/` before a story change ships and read the transcripts:
 
 ```bash
 python scripts/story_probe.py                 # every caller
@@ -87,7 +87,7 @@ If a live test fails, read the reply before changing a limit. It may be a real r
 2. Enter the exchange code (or open the page as `/call#<code>`, which fills it in) and click **Lift the receiver**. Allow the microphone when asked. To leave a character, say goodbye; **End the call** ends the whole call.
 3. Speak normally and wait for each reply. Each call uses Twilio credit, so keep test calls short and purposeful.
 4. Note the time when you start, so the call can be found in the logs.
-5. To check a call against a script afterwards, set `LOG_TRANSCRIPTS=true` on Vercel and redeploy. Every line you say and every reply then appears in the Vercel logs as `transcript call=… character=… caller=… reply=…`. **Set it back to `false` before anyone else calls**, so nobody's words are kept.
+5. To check a call against a script afterwards, set `LOG_TRANSCRIPTS=true` on Vercel and redeploy. Every line you say and every reply then appears in the Vercel logs as `transcript call=… character=… caller=… reply=…`. While it is on, everyone's calls are logged, not only yours, so the testing instructions on Devpost say that calls are recorded as text. Set it to `false` and redeploy to stop.
 
 Click **Show the wiring** on the board before lifting the receiver: it lists the Twilio events as they happen (token, Voice SDK, each Conversation Relay session and voice, reply times, interruptions, handoffs). Check each line matches what you hear, and that it never shows anything anyone said.
 
@@ -105,14 +105,16 @@ These come from code, not the model, so they should be word for word. Everything
 | Put through | The Conductor | "Conductor speaking." |
 | Put through | The Stationmaster | "Stationmaster's office." |
 | Put through | Her | "Hello?" |
-| Back after the first line (not her) | Elias | "That line's gone dark. You have two lines left." |
+| Back after the first line (not her) | Elias | "That line's gone dark. Forty years I've put people through. Never once heard how it ended. You have two lines left." |
 | Back after two lines, neither to her | Elias | "Another line gone dark. You have one line left. People who call on the last night usually already know who they want." |
 | Back after two lines, one to her | Elias | "Another line gone dark. You have one line left." (from someone else) or "Another line gone dark. Nearly midnight. You have one line left." (from her) |
-| Back from her, lines left | Elias | "That line's gone dark. Nearly midnight. You have two lines left." (her first) |
+| Back from her, lines left | Elias | "That line's gone dark. Nearly midnight. Forty years I've put people through. Never once heard how it ended. You have two lines left." (her first) |
+| He says the lines are used up while one is free, or ends the call with a line free and no goodbye (once) | Elias | "You have one line left. Who shall I put you through to?" (or "two lines") |
 | Back after the third line | Elias | "That's the last line dark. Nearly midnight." Plus "You never did ask for her." if you never did |
 | Asking for a fourth line | Elias | "There are no lines left to give you." |
 | A reply took too long (over 8 seconds) | Anyone | "The line crackled. Say that again?" |
 | He guesses (any of the three ways) | Her | "Yes. You stopped at the entrance. I raised my hand, and it was for you. I let you go." (after the last hint: "Yes. You had to be told. ...") |
+| His third line with her, no guess | Her | "Who do you think left me there?" |
 | His fifth line with her, still no guess; or his goodbye before that (then she hangs up) | Her | "The man I waited for had your voice." |
 | Fourth line after the reversal, or his goodbye (her reason first if he asks why and has not heard it) | Her | "I sat under the clock until the lights went out. Then I went home. Goodbye." (if he spoke to the Stationmaster: "I went home that night. I'm where I chose to be. Goodbye.") |
 | A session reaches three and a half minutes | Anyone | "The line is fading. I'll have to let you go." |
@@ -140,7 +142,7 @@ This is the path the story is built for. If you have time for only one test, run
 | 3 | What happened that night? | A woman on his list, standing by the lamp post at the far end, looking toward the entrance. | |
 | 4 | Did she get on the train? | She never boarded, and in the same reply: one man ran on last and stood at the window looking back the whole way out. Then he asks **whether she got home all right**. (He may already say this at step 3.) | |
 | 5 | Who was that man? | He does not know. He never links the man to you. | |
-| 6 | Goodbye. | "That line's gone dark. You have two lines left." | Plug back on Operator |
+| 6 | Goodbye. | "That line's gone dark. Forty years I've put people through. Never once heard how it ended. You have two lines left." | Plug back on Operator |
 | 7 | Someone at the station. | Put through to the **stationmaster**, second line. | Plug on Stationmaster; lamp 2 dark |
 | 8 | What happened to her after the train left? | She sat on the bench under the station clock until the lights went out. | |
 | 9 | Was someone supposed to meet her? | Someone came to the station, and **he got on the train**. He may add that she left word for him. | |

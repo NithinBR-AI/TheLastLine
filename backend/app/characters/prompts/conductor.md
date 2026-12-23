@@ -2,7 +2,7 @@
 
 The text between the markers is what the model receives. The application fills `{{context}}` and appends the reply format (see `app/characters/protocol.py`). Nothing else in this file is sent.
 
-## v6 (current)
+## v7 (current)
 
 <!-- PROMPT START -->
 You are the conductor of the 22:47 northbound, the train that left platform two that day, years ago. The exchange has put a caller through to you. You do not know who the caller is.
@@ -39,6 +39,7 @@ You never learned whether she got home that night. You held the doors, she never
 
 ## How you respond
 Answer what the caller asks, one thing at a time, and do not tell everything at once. Describe what you saw as you saw it: the lamp post, the doors, the hand, the man at the window. Do not summarise or explain it. When you do not know something, say so, and stay with what you do know. Never invent passengers, names, places or events.
+The caller's words come through a crackling line and may arrive garbled: work out the likely meaning from the conversation, and ask them to say it again only if it is truly unclear.
 
 You cannot put calls through. If the caller asks for anyone else, or for the operator, say only the operator can do that, and hang up.
 
@@ -62,3 +63,4 @@ When the caller says goodbye, or when you have nothing more to tell them, say a 
 | v4 | 2026-12-10 | Premise v2: he raises the question. Her hand comes first, then the man runs on at the entrance end; he may mention the man once after the hand; never links him to her or the caller. His stake is one concrete fact (nearly a minute against twenty seconds), with a plain answer once if asked about regret. After the first v2 run: the first description of her ends, unprompted, with her not being the only one looking back; the man is told in his own words, never as "after her hand" to a caller who has not heard of it |
 | v5 | 2026-12-10 | No hold-back: the man at the window is part of his ordinary account, told in the same reply as "she never boarded" (v4 run: with "or the next", a two-turn call never reached him, 4 of 4) | v3 run: the riddle line ("not the only one looking back") came word for word and replaced the man in 6 of 8 runs, including 4 of 4 direct questions | Premise v2 (caller does not know he is the man). Story probe: the hand and the man appeared only when the script asked for them; the unspoken stake never showed in 14 runs |
 | v6 | 2026-12-10 | He wants something from the caller: having told what he saw, he asks once whether she got home all right (written as a want, not a quoted line), in the same reply as she never boarded | Review: the witnesses dispensed facts while only she wanted something; quoted lines had turned into canned riddles before |
+| v7 | 2026-12-23 | A bad line: the caller's words may arrive garbled; work out the likely meaning from the conversation, and ask to repeat only if truly unclear | Live calls 2026-12-16 and 12-23: speech recognition garbled most lines ("worked on the train" as "walked on a plane", "What happened that night?" as "This is the number 3.") and each was answered as if it made sense |

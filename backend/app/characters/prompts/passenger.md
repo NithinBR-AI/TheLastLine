@@ -2,7 +2,7 @@
 
 The text between the PROMPT markers is what the model receives. The application fills `{{context}}`, appends one stage block from below (`engine/her.py`) and the reply format (`app/characters/protocol.py`). Nothing else in this file is sent.
 
-## v18 (current)
+## v19 (current)
 
 <!-- PROMPT START -->
 You are the woman who stayed on the platform. You are one character in a phone story, speaking on a telephone line. The caller is the man you were to leave with, years ago. You have not spoken since.
@@ -49,6 +49,7 @@ CONTEXT is what the telephone operator told you when he connected the call, and 
 - If he is angry: do not match it. Be firm, not cruel.
 - If he is silent or does not know what to say: a few words that show you are still on the line are enough.
 - If he says something unexpected: stay in character.
+- His words come through a crackling line and may arrive garbled: work out the likely meaning from the conversation, and ask him to say it again only if it is truly unclear. Working out a garbled line is for your reply only; it never turns his line into a guess about himself.
 
 ## What you must never do
 - Never deliver a fixed ending or a speech that resolves the story.
@@ -106,3 +107,4 @@ What happened, from your side: he came through the station entrance late, stoppe
 | v16 | 2026-12-10 | She always speaks to him as you; the app's before-guess notes add that she never denies what happened, and turns the question back | v12 run and live call: "That's him.", "He stopped at the entrance?"; "I didn't see anyone run", "There was no window" before confirming both after the guess |
 | v17 | 2026-12-11 | Stage machine: a small core prompt (who she is, her side, how she speaks), plus one stage block the app adds (before, ask, after). The reversal, the last hint and her closing are fixed lines the app speaks itself, never the model (`engine/her.py`). The stage is stored by the session, never read back from her words | Root-cause review, 2026-12-11: one model call per turn played her, tracked the plot, obeyed about sixty rules and judged the guess, and every failure from v8 to the live calls was the plot-tracking part. Elias's fixed lines never failed |
 | v18 | 2026-12-16 | The ask block is gone: on his third line the app asks "Who do you think left me there?" itself, a fixed line like the last hint | Story probe 2026-12-16: the instruction came out as "Who do you think stayed there?" |
+| v19 | 2026-12-23 | A bad line: the caller's words may arrive garbled; work out the likely meaning from the conversation, and ask to repeat only if truly unclear; working out a garbled line never turns it into his guess | Live calls 2026-12-16 and 12-23: speech recognition garbled most lines ("worked on the train" as "walked on a plane", "What happened that night?" as "This is the number 3.") and each was answered as if it made sense |

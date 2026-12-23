@@ -26,6 +26,7 @@ def test_admissions_are_recognised(line):
     "Was it me?",
     "Was that me?",
     "Is it me?",
+    "What is it me?",  # live call 2026-12-16, as recognition delivered "Was it me?"
     "It was me.",
     "Am I the man?",
     "I was the man at the window.",

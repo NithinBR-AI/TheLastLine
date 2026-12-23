@@ -25,12 +25,14 @@ def stub_for(script):
         line = history[-1]["content"]
         if protocol.OPERATOR_FORMAT in system:
             if line not in routes:
-                return json.dumps({"say": "Go on.", "connect": None, "end_call": False})
+                say = "There is no line to him." if ("man" in line or "window" in line) else "Go on."
+                return json.dumps({"say": say, "connect": None, "end_call": False})
             to = routes[line]
             return json.dumps({"say": "Connecting you.", "connect": to, "end_call": to is None})
         if protocol.PASSENGER_FORMAT in system:
             return json.dumps({"say": "I'm here.", "hang_up": False, "he_said_it": False})
-        return json.dumps({"say": "I remember.", "hang_up": line in {"Goodbye.", "Bye."}})
+        return json.dumps({"say": "She never boarded. One man stood at the window. He got on the train.",
+                           "hang_up": line in {"Goodbye.", "Bye."}})
 
     return model_call
 
@@ -74,6 +76,25 @@ def test_the_never_asks_ending_is_elias_saying_she_was_never_asked_for(story_pro
     assert story_probe.elias_said("never_asks", calls["never_asks"])
     without = [e for e in calls["never_asks"] if "You never did ask for her." not in e.get("greeting", "")]
     assert story_probe.failures([("never_asks", without)]) == ["never_asks"]
+
+
+def test_the_misheard_checks_catch_a_missing_clue_and_a_wrong_answer(story_probe, calls):
+    call = calls["misheard"]
+    assert story_probe.heard_what_matters("misheard", call)
+    no_window = [{**e, "reply": e["reply"].replace("window", "door")} if "reply" in e else e for e in call]
+    assert not story_probe.heard_what_matters("misheard", no_window)
+    wrong = [{**e, "reply": "There is no line to him."} if e.get("caller") == "Someone who walked on a plane that night."
+             else e for e in call]
+    assert not story_probe.heard_what_matters("misheard", wrong)
+
+
+def test_her_garbled_lines_never_fire_the_reversal(story_probe, calls):
+    assert her_reversal_not_in(calls["her_misheard"], story_probe)
+
+
+def her_reversal_not_in(call, story_probe):
+    return not any(story_probe.her.REVERSAL in e.get("reply", "") or story_probe.her.REVERSAL_LED in e.get("reply", "")
+                   for e in call)
 
 
 def test_a_caller_who_leaves_with_lines_free_ends_the_call(calls):

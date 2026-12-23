@@ -132,6 +132,40 @@ _NO_LINES = re.compile(
 )
 
 
+# The witnesses' names as speech recognition delivers them ("contractor", "station master").
+_NAMES = {
+    "conductor": re.compile(r"\b(?:conductor|conducter|contractor|conductors|contractors)\b", re.I),
+    "stationmaster": re.compile(r"\bstation\s*-?\s*masters?\b|\bstation\s+manager\b", re.I),
+}
+# A request: "put me through", "connect me", "can I speak to", "I want", "please".
+_REQUEST = re.compile(
+    r"\b(?:put\s+me\s+through|put\s+me\s+on|connect\s+me|get\s+me|give\s+me|i\s+want|i'?d\s+like|i\s+need"
+    r"|can\s+i\s+(?:speak|talk)|let\s+me\s+(?:speak|talk)|please)\b", re.I)
+# A mention, not a request: "the conductor said she never boarded".
+_MENTION = re.compile(r"\b(?:said|says|told|tells|saw|knew|thinks|thought|was|were|is)\b", re.I)
+SHORT_REQUEST_WORDS = 4
+
+
+def asked_by_name(line: str) -> str | None:
+    """The witness the caller asks for by name, misheard or not. Only a request: a short line that is just
+    the name ("The conductor again."), or one with a request in it ("put me through to the station master").
+    A mention ("the conductor said she never boarded") is not a request, so it never uses a line."""
+    line = (line or "").replace("\u2019", "'")
+    named = [key for key, rx in _NAMES.items() if rx.search(line)]
+    if len(named) != 1:
+        return None
+    if _MENTION.search(line):  # "I want to know what the conductor said" is about him, not a request for him
+        return None
+    if _REQUEST.search(line) or len(line.split()) <= SHORT_REQUEST_WORDS:
+        return named[0]
+    return None
+
+
+def connect_line(key: str, lines_used: int) -> str:
+    """Said by the app when it puts a named request through that Elias did not."""
+    return f"{_ORDINAL[lines_used].capitalize()} line to the {key}."
+
+
 def claims_no_lines(say: str | None) -> bool:
     return bool(_NO_LINES.search((say or "").replace("\u2019", "'")))
 

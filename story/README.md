@@ -12,7 +12,7 @@ The prompts each carry their own version history:
 
 | Character | File | Version |
 |---|---|---|
-| Elias, the operator | `backend/app/characters/prompts/elias.md` | v11 |
-| The Conductor | `backend/app/characters/prompts/conductor.md` | v6 |
-| The Stationmaster | `backend/app/characters/prompts/stationmaster.md` | v5 |
-| Her | `backend/app/characters/prompts/passenger.md` | v17 |
+| Elias, the operator | `backend/app/characters/prompts/elias.md` | v13 |
+| The Conductor | `backend/app/characters/prompts/conductor.md` | v7 |
+| The Stationmaster | `backend/app/characters/prompts/stationmaster.md` | v6 |
+| Her | `backend/app/characters/prompts/passenger.md` | v19 |

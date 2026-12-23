@@ -93,6 +93,11 @@ def time_limit_handoff(custom: dict[str, str]) -> dict:
     return story.handoff(registry.OPERATOR, story.returned(state, key), "time_limit")
 
 
+def asked_line(history: list[dict[str, str]]) -> str:
+    """The caller's latest line."""
+    return next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+
+
 def carry_into(custom: dict[str, str], turn: Turn) -> dict[str, str]:
     """The session's parameters after this turn, as a relay session keeps them. For callers that play turns
     without a relay session (scripts/story_probe.py); the session itself also remembers what was carried
@@ -120,7 +125,7 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
 
     if key == registry.OPERATOR:
         if reply.connect is not None:
-            asked = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
+            asked = asked_line(history)
             connected = story.connect(state, reply.connect, asked)
             if connected is not None:
                 say = story.true_line_words(reply.say, connected.lines_used) if reply.say else None
@@ -128,6 +133,12 @@ async def respond(custom: dict[str, str], history: list[dict[str, str]], model_c
             if state.lines_left <= 0:
                 return Turn(NO_LINES_LINE)
             logger.warning("elias asked to connect to unknown destination %r", reply.connect)
+        # Asked for a witness by name, misheard or not ("contractor", "station master"), and Elias did not connect.
+        named = story.asked_by_name(asked_line(history)) if not reply.end_call else None
+        if named is not None:
+            connected = story.connect(state, named, asked_line(history))
+            if connected is not None:
+                return Turn(story.connect_line(named, connected.lines_used), story.handoff(named, connected, "connect"))
         # The app owns the line count (story probe 2026-12-16: "No lines left." with one free, and an early
         # end of the call). No retry: it doubles the wait on a voice call; the fixed line says the true count.
         if reply.end_call:

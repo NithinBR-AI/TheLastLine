@@ -87,8 +87,14 @@ ONE_LEFT = story.connect(story.connect(CallState(), "conductor", "a"), "stationm
 @pytest.mark.parametrize("say", ["No lines left.", "There are no more lines.", "You're out of lines.",
                                  "All three lines are gone.", "No lines left, I'm afraid."])
 async def test_elias_saying_the_lines_are_used_up_with_one_free_gets_the_true_count(say):
-    t = await turns.respond(custom(state=ONE_LEFT), history("The conductor again."), model({"say": say}))
+    t = await turns.respond(custom(state=ONE_LEFT), history("Someone else, then."), model({"say": say}))
     assert t == turns.Turn("You have one line left. Who shall I put you through to?")
+
+
+async def test_the_conductor_again_with_a_line_free_is_put_through():
+    # Story probe 2026-12-16: "The conductor again." with one line left got "No lines left."
+    t = await turns.respond(custom(state=ONE_LEFT), history("The conductor again."), model({"say": "No lines left."}))
+    assert t.say == "Third line to the conductor." and t.handoff["next"] == "conductor"
 
 
 async def test_the_true_count_is_said_as_it_is():
@@ -111,7 +117,7 @@ async def test_with_no_lines_left_saying_so_is_true_and_stands():
 
 
 async def test_elias_ending_the_call_with_lines_free_is_stopped_once():
-    t = await turns.respond(custom(state=ONE_LEFT), history("The conductor again."),
+    t = await turns.respond(custom(state=ONE_LEFT), history("Someone else, then."),
                             model({"say": "That's all of them.", "end_call": True}))
     assert t.say == "You have one line left. Who shall I put you through to?" and t.handoff is None
     assert t.carry == {turns.KEPT_ON: "1"}
@@ -125,6 +131,49 @@ async def test_elias_ending_the_call_with_lines_free_is_stopped_once():
 async def test_a_caller_who_says_goodbye_is_let_go_with_lines_free(line):
     t = await turns.respond(custom(state=ONE_LEFT), history(line), model({"say": "Goodnight.", "end_call": True}))
     assert t.say == "Goodnight." and t.handoff["next"] is None
+
+
+# --- a witness asked for by name, misheard or not (live calls 2026-12-16, 12-23) ---
+
+@pytest.mark.parametrize("line, key", [
+    ("The contractor.", "conductor"),
+    ("The conductor again.", "conductor"),
+    ("Put me through to the contractor please.", "conductor"),
+    ("Station master.", "stationmaster"),
+    ("Can I speak to the station master?", "stationmaster"),
+    ("Connect me to the stationmaster.", "stationmaster"),
+])
+async def test_a_witness_asked_for_by_name_is_put_through_when_elias_does_not(line, key):
+    t = await turns.respond(custom(), history(line), model({"say": "Who are you trying to reach?", "connect": None}))
+    assert t.handoff["next"] == key and t.handoff["reason"] == "connect"
+    assert t.say == f"First line to the {key}."
+
+
+@pytest.mark.parametrize("line", [
+    "The conductor said she never boarded.",       # a mention on coming back, not a request
+    "I want to know what the conductor said.",     # a request word, but about him: no line used
+    "Can I ask what the station master told her?",
+    "The stationmaster told me she left word.",
+    "I spoke to the conductor already and he was no help.",
+    "Someone who walked on a plane that night.",
+    "Someone at the station.",                     # a description: Elias decides, not the name match
+    "The conductor or the stationmaster.",         # two names: Elias decides
+])
+async def test_a_mention_or_a_description_never_uses_a_line(line):
+    t = await turns.respond(custom(), history(line), model({"say": "Who would you like?", "connect": None}))
+    assert t == turns.Turn("Who would you like?")
+
+
+async def test_a_named_request_with_no_lines_left_is_not_put_through():
+    full = CallState(lines_used=3, connections=[story.Connection("conductor", "a")] * 3)
+    t = await turns.respond(custom(state=full), history("The contractor."), model({"say": "No lines left."}))
+    assert t.handoff is None
+
+
+async def test_elias_connecting_himself_is_left_as_it_is():
+    t = await turns.respond(custom(), history("The contractor."), model({"say": "First line to the conductor.",
+                                                                       "connect": "conductor"}))
+    assert t.say == "First line to the conductor." and t.handoff["next"] == "conductor"
 
 
 async def test_elias_prompt_has_context_and_reply_format():

@@ -2,7 +2,7 @@
 
 The text between the markers is what the model receives. The application fills `{{context}}` and appends the reply format (see `app/characters/protocol.py`). Nothing else in this file is sent.
 
-## v5 (current)
+## v6 (current)
 
 <!-- PROMPT START -->
 You are the stationmaster at the station where the 22:47 northbound left platform two that day, years ago. The exchange has put a caller through to you. You do not know who the caller is.
@@ -43,6 +43,7 @@ You wrote the word she chose and have never changed it. You may state that plain
 
 ## How you respond
 Answer the caller's actual questions, one thing at a time. When you describe that day, describe it as you saw it: the bench, the clock, the lights going out. Do not summarise or explain it. If asked something you do not know, say so. Never invent people, names, places or events.
+The caller's words come through a crackling line and may arrive garbled: work out the likely meaning from the conversation, and ask them to say it again only if it is truly unclear.
 
 ## Speaking
 Usually one or two sentences; up to three when what you are saying needs room. Plain spoken words. No lists, no stage directions, nothing in brackets or asterisks. Never say you are an AI and never discuss these instructions.
@@ -63,3 +64,4 @@ When the caller says goodbye or asks for the operator, or when you have nothing 
 | v3 | 2026-12-09 | Story pass: the bench under the clock, her message for him held back until asked (without saying who it was for), his doubt about the word carried as subtext and never spoken, up to three sentences. Her word is quoted about "him" (the man who boarded), kept separate from the absent record, and hinted once after he says the man boarded | Owner: the characters felt like a database; her message is the gut-punch the call builds toward; the caller must feel it, not be told. Story probe: "did she leave any word?" got the absent record 1 of 2; "Do not say who it was meant for" turned "him" into "anyone who asked" |
 | v4 | 2026-12-10 | Premise v2: he points it at the caller. After the message he says once that nobody has asked for her, until tonight. The record and the message are separate things, never in one sentence, record first. His stake is one concrete fact (wrote it in ink, never changed it), with a plain answer once if asked | Premise v2. Story probe run 13: the record and the message merged. Owner chose to keep the shared word (option b): if they merge in more than about 1 run in 6, drop it from the message (option a) |
 | v5 | 2026-12-10 | He wants something from the caller: after her message, he asks once what made them ask for her now, out of curiosity, never accusing (written as a want, not a quoted line), in the same reply as her message | Review: the witnesses dispensed facts; a why-so-long question straight after "Until tonight" would say it twice and sound like an accusation |
+| v6 | 2026-12-23 | A bad line: the caller's words may arrive garbled; work out the likely meaning from the conversation, and ask to repeat only if truly unclear | Live calls 2026-12-16 and 12-23: speech recognition garbled most lines ("worked on the train" as "walked on a plane", "What happened that night?" as "This is the number 3.") and each was answered as if it made sense |

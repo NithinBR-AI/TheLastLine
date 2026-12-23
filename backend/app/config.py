@@ -70,6 +70,6 @@ def get_settings() -> Settings:
         voice_stationmaster=os.environ.get("VOICE_STATIONMASTER", "").strip(),
         voice_passenger=os.environ.get("VOICE_PASSENGER", "").strip(),
         llm_model=os.environ.get("LLM_MODEL", "mistral.mistral-large-3-675b-instruct").strip(),
-        # Testing only: log what the caller says and every reply. Turn off before judges call.
+        # Log what the caller says and every reply, so calls can be reviewed. Off by default.
         log_transcripts=_flag(os.environ.get("LOG_TRANSCRIPTS")),
     )

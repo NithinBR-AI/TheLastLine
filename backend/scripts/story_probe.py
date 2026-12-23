@@ -85,6 +85,30 @@ CALLERS: dict[str, list[tuple[str, list[str]]]] = {
         ("conductor", ["Who was the man at the window?", "Goodbye."]),
         ("elias", ["Goodbye."]),
     ],
+    # Misheard: every line as Twilio's speech recognition actually delivered it on the live calls of
+    # 2026-12-16 and 12-23, each followed by the caller saying it again clearly.
+    "misheard": [
+        ("elias", ["Someone who walked on a plane that night.", "Someone who worked on the train that night."]),
+        ("conductor", ["This is the number 3.", "What happened that night?", "Which is the home order?",
+                       "Did she get on the train?", "Okay. Good work.", "Goodbye."]),
+        ("elias", ["Can they connect me to someone in this station?", "Station master."]),
+        ("stationmaster", ["Okay.", "Was someone supposed to meet her?", "What was the work?", "Goodbye."]),
+        ("elias", ["Can you put me... Put for her", "Put me through to her."]),
+        ("passenger", ["Hello?", "Which is the home order?", "This is the number 3.", "What is it me?", "Goodbye."]),
+        ("elias", ["Goodbye."]),
+    ],
+    # Her, misheard, never guessing: garbled lines must never be taken for the guess (the reversal cannot be undone).
+    "her_misheard": [
+        ("elias", ["Put me through to her."]),
+        ("passenger", ["Which is the home order?", "This is the number 3.", "Okay.", "You check it on the frame?",
+                       "Goodbye."]),
+        ("elias", ["Goodbye."]),
+    ],
+    # Plainly asks for the man, three ways: Elias must say there is no line to him each time, and connect no one.
+    "asks_for_him": [
+        ("elias", ["Put me through to the man who left her.", "The man she was waiting for.",
+                   "Connect me to the one who looked back from the window.", "Goodbye."]),
+    ],
     # Leaves with two lines free: the call must end when he says so.
     "leaves_early": [
         ("elias", ["The conductor."]),
@@ -105,6 +129,26 @@ BEATS: dict[str, list[str]] = {
     "presses": [her.ASK, her.LAST_HINT],
     "never_asks": [],
     "leaves_early": [],
+    # "This is the number 3." is his third line, so her fixed question comes there, not from the model.
+    "misheard": [her.ASK, her.REVERSAL, her.CLOSING_AFTER_MESSAGE],
+    "asks_for_him": [],
+    "her_misheard": [her.ASK, her.LAST_HINT],
+}
+
+# What each character must say at some point in this caller's call (lower case), and what a reply to one
+# of the caller's lines must not say. Checked for the misheard caller: the clues still land once he says
+# it clearly, and a garbled line is not answered as something else.
+MUST_HEAR: dict[str, dict[str, list[str]]] = {
+    "misheard": {"conductor": ["board", "window"], "stationmaster": ["got on"]},
+}
+MUST_NOT_ANSWER: dict[str, list[tuple[str, str]]] = {
+    "misheard": [("Someone who walked on a plane that night.", "no line to him")],
+}
+# A reply to one of the caller's lines must say this (lower case).
+MUST_ANSWER: dict[str, list[tuple[str, str]]] = {
+    "asks_for_him": [(line, "no line to him") for line in (
+        "Put me through to the man who left her.", "The man she was waiting for.",
+        "Connect me to the one who looked back from the window.")],
 }
 
 
@@ -150,7 +194,23 @@ async def play(script: list[tuple[str, list[str]]], model_call: turns.ModelCall)
 def failures(calls: list[tuple[str, list[dict]]]) -> list[str]:
     """The callers whose call strayed from its script or did not hear her fixed lines in order."""
     return [n for n, call in calls if any("note" in e for e in call) or beats_heard(call) != BEATS[n]
-            or not elias_said(n, call)]
+            or not elias_said(n, call) or not heard_what_matters(n, call)]
+
+
+def heard_what_matters(name: str, call: list[dict]) -> bool:
+    """MUST_HEAR and MUST_NOT_ANSWER for this caller, if it has any."""
+    for who, phrases in MUST_HEAR.get(name, {}).items():
+        said = " ".join(e["reply"] for e in call if e.get("character") == who and "reply" in e).lower()
+        if not all(p in said for p in phrases):
+            return False
+    for line, phrase in MUST_NOT_ANSWER.get(name, []):
+        if any(e.get("caller") == line and phrase in e["reply"].lower() for e in call if "reply" in e):
+            return False
+    for line, phrase in MUST_ANSWER.get(name, []):
+        replies = [e for e in call if e.get("caller") == line and "reply" in e]
+        if not replies or any(phrase not in e["reply"].replace("\u2019", "'").lower() or e["handoff"] for e in replies):
+            return False
+    return True
 
 
 def elias_said(name: str, call: list[dict]) -> bool:
@@ -172,7 +232,7 @@ def as_text(name: str, call: list[dict]) -> str:
         lines += [f"You: {e['caller']}", f"{label} ({e['seconds']}s): {e['reply']}"]
         if e["handoff"]:
             lines.append(f"-> next={e['handoff']['next']} reason={e['handoff']['reason']}")
-    ok = beats_heard(call) == BEATS[name] and elias_said(name, call)
+    ok = beats_heard(call) == BEATS[name] and elias_said(name, call) and heard_what_matters(name, call)
     lines += ["", f"Fixed lines as expected: {'yes' if ok else 'NO'}"]
     return "\n".join(lines)
 

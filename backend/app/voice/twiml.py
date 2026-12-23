@@ -12,6 +12,8 @@ def connect_relay(
     tts_provider: str,
     tts_language: str = "",
     hints: str = "",
+    transcription_provider: str = "",
+    speech_model: str = "",
     voice: str,
     parameters: dict[str, str],
 ) -> str:
@@ -32,6 +34,10 @@ def connect_relay(
     }
     if hints:
         attrs["hints"] = hints
+    if transcription_provider:
+        attrs["transcription_provider"] = transcription_provider
+    if speech_model:
+        attrs["speech_model"] = speech_model
     if tts_language:
         attrs["tts_language"] = tts_language
     if voice:

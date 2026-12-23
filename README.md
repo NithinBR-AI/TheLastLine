@@ -88,7 +88,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Welcome greeting** | Each character's first words, including Elias's opening |
 | **Per-session voice** (ElevenLabs v4 with stability and similarity) | Each character sounds like a different person |
 | **Speech language** (`ttsLanguage="en-GB"`) | The voices keep their British accents; speech recognition keeps its default, so callers with any accent are understood |
-| **Speech hints** (`hints`) | Recognition is biased toward the words this story needs: "Was it me", conductor, stationmaster, platform two, northbound, marked absent |
+| **Speech recognition** (`transcriptionProvider`, `speechModel`, `hints`) | Pinned to Deepgram `nova-3-general` rather than the account default, and biased toward the words this story needs: "Was it me", conductor, stationmaster, platform two, northbound, marked absent, the word. When a line still arrives garbled, the characters work out what the caller meant and only ask them to repeat if it is truly unclear; a misheard name ("contractor", "station master") still reaches the right person |
 | **Interruptions** (`utteranceUntilInterrupt`) | Talk over someone and they remember only what you heard |
 | **Non-interruptible lines** | "Putting you through" can't be talked over; the line clicks through |
 | **Session end with handoff data**, `<Connect action>` | Saying goodbye returns you to the exchange, one line fewer |
@@ -155,7 +155,7 @@ Browser (call page)                           Phone
 
 ## Testing
 
-458 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script (with transcript logging, `LOG_TRANSCRIPTS`, turned on only for the test). See [`docs/testing.md`](docs/testing.md).
+478 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script, read back from the transcripts that `LOG_TRANSCRIPTS` writes to the server log. See [`docs/testing.md`](docs/testing.md).
 
 ---
 
@@ -180,7 +180,7 @@ Fill in `backend/.env`; every variable is described in `.env.example`. Never com
   - `TWILIO_TWIML_APP_SID` (a TwiML App whose Voice Request URL is `https://<your-host>/twiml`, method POST)
   - `CALL_ACCESS_CODE` (callers enter it on the call page; empty means browser calling is off)
   - `TTS_PROVIDER`, `TTS_LANGUAGE` and `VOICE_ELIAS`, `VOICE_CONDUCTOR`, `VOICE_STATIONMASTER`, `VOICE_PASSENGER` (see [Voices](#voices))
-  - `LOG_TRANSCRIPTS` (testing only: logs what callers say; keep it `false` when others call)
+  - `LOG_TRANSCRIPTS` (`true` writes what each caller says and each reply to the server log, so calls can be reviewed; default `false`. The live deployment has it on, and the Devpost testing instructions say so)
 - For the phone line, buy a Twilio number with voice and set its **A call comes in** webhook to `https://<your-host>/twiml`, HTTP POST.
 
 ### Voices

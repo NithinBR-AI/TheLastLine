@@ -276,11 +276,13 @@ def test_speech_recognition_gets_hints_for_the_words_callers_say(env, client):
     env()
     relay = relay_of(client.post("/twiml", data={"CallSid": "CA1"},
                                  headers={"X-Twilio-Signature": sign("http://testserver/twiml", {"CallSid": "CA1"})}).text)
-    # Recognition stays on the account default (Deepgram nova-3-general for accounts new to Conversation Relay).
-    assert relay.get("transcriptionProvider") is None and relay.get("speechModel") is None
+    # Pinned, so a change in the account default cannot change what is heard.
+    assert relay.get("transcriptionProvider") == "Deepgram" and relay.get("speechModel") == "nova-3-general"
     hints = [h.strip() for h in relay.get("hints").split(",")]
-    for phrase in ("Was it me", "Am I the man", "the woman who stayed", "conductor", "stationmaster", "platform", "train"):
+    for phrase in ("Was it me", "Am I the man", "the woman who stayed", "conductor", "stationmaster", "platform", "train",
+                   "word", "the word", "that night", "what happened", "window"):
         assert phrase in hints
+    assert not any("bye" in h.lower() for h in hints), "a goodbye heard by mistake ends the conversation"
 
 
 def test_speech_language_can_be_changed(env, client):
@@ -311,9 +313,9 @@ def test_transcripts_are_logged_when_turned_on(env, client, fake_model, monkeypa
     lines = _transcript_lines(monkeypatch)
     with open_relay(client) as ws:
         ws.send_text(setup())
-        ws.send_text(say("The conductor, please."))
+        ws.send_text(say("Someone, please."))
         ws.receive_text()
-    assert lines == ["transcript call=CA1 character=elias caller='The conductor, please.' "
+    assert lines == ["transcript call=CA1 character=elias caller='Someone, please.' "
                      "reply='Who are you trying to reach?' handoff=None"]
 
 

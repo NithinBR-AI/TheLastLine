@@ -50,7 +50,15 @@ SPEECH_HINTS = (
     "Was it me", "Was that me", "Am I the man", "It was me", "woman", "the woman who stayed",
     "conductor", "stationmaster", "operator", "platform", "platform two", "train", "northbound",
     "the man at the window", "lamp post", "marked absent", "worked on the train",
+    # Live calls 2026-12-16 and 12-23: "word" as "work", "that night" as "with my", "window" garbled.
+    # Not "goodbye": a goodbye heard by mistake ends the conversation.
+    "word", "the word", "that night", "what happened", "window",
 )
+
+# Speech recognition, pinned rather than left to the account default (Twilio's docs: new Conversation Relay
+# accounts get Deepgram nova-3-general, its strongest general English model). Speech output is ttsLanguage.
+TRANSCRIPTION_PROVIDER = "Deepgram"
+SPEECH_MODEL = "nova-3-general"
 
 # Said by the app, not the model, so they are always available.
 FALLBACK_LINE = "The line crackled. Say that again?"
