@@ -6,6 +6,10 @@ A story you play by voice. You call an old telephone exchange on the night it cl
 
 **Twilio Voice AI Hackathon, Track 2: The Voice-First NPC** · Built on Twilio Conversation Relay, the Voice JavaScript SDK and Programmable Voice
 
+![The Last Line architecture: one call, one Conversation Relay session per person, handoffs between them](docs/architecture.png)
+
+*Source of the diagram: [`docs/architecture.html`](docs/architecture.html). Spoiler-free.*
+
 ---
 
 ## Try it live
@@ -70,7 +74,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 - **Interruptions change memory.** Cut someone off and the app keeps only the part you actually heard (Conversation Relay's `utteranceUntilInterrupt`).
 - **Speech is messy, and the story allows for it.** Speech recognition garbles short lines; the moments that matter are recognised more than one way, and the operator treats unknown words as line noise.
 - **The rules hold under pressure.** The things the story depends on are enforced in code, not left to the model: the line count, who can be connected, what she will and won't say, and when the story turns.
-- **Short, spoken replies.** One to three sentences, no stage directions, and never more than 8 seconds of silence.
+- **Short, spoken replies.** One to three sentences and no stage directions. Each reply has an 8-second deadline; past it, the character says a short line instead of leaving silence.
 
 ---
 
@@ -87,7 +91,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Conversation Relay**, one session per character | The switchboard: each connection is a new line and a new person |
 | **Welcome greeting** | Each character's first words, including Elias's opening |
 | **Per-session voice** (ElevenLabs v4 with stability and similarity) | Each character sounds like a different person |
-| **Speech language** (`ttsLanguage="en-GB"`) | The voices keep their British accents; speech recognition keeps its default, so callers with any accent are understood |
+| **Speech language** (`ttsLanguage="en-GB"`) | The voices keep their British accents. Only speech output is set; speech recognition stays on US English |
 | **Speech recognition** (`transcriptionProvider`, `speechModel`, `hints`) | Pinned to Deepgram `nova-3-general` rather than the account default, and biased toward the words this story needs: "Was it me", conductor, stationmaster, platform two, northbound, marked absent, the word. When a line still arrives garbled, the characters work out what the caller meant and only ask them to repeat if it is truly unclear; a misheard name ("contractor", "station master") still reaches the right person |
 | **Interruptions** (`utteranceUntilInterrupt`) | Talk over someone and they remember only what you heard |
 | **Non-interruptible lines** | "Putting you through" can't be talked over; the line clicks through |
@@ -120,19 +124,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 
 ## How a call works
 
-```
-Browser (call page)                           Phone
-  └─ Voice SDK ──► Twilio ──► TwiML App ─┐      └─ number ──► Twilio ─┐
-                                          └──────────────► /twiml ◄────┘
-                                              └─ <Connect><ConversationRelay>  (Elias)
-                                                   ⇅ signed WebSocket /relay
-                                                   ⇅ model (one JSON reply per turn)
-                                                   ─► user-defined messages to the page (browser)
-                                              └─ session ends with a handoff
-                                    /twiml/after ◄─┘
-                                      └─ next session: the Conductor, the Stationmaster or her
-                                           └─ goodbye ──► back to Elias, one line fewer
-```
+The diagram at the top shows the whole flow. Step by step:
 
 1. In the browser, the page gets a short-lived token from `/token` and places the call through the TwiML App. On the phone, the number's incoming calls go to the same place.
 2. `/twiml` starts a Conversation Relay session for Elias. Conversation Relay handles speech to text, text to speech, turn-taking and interruptions; our server talks to it over a signed WebSocket.
@@ -244,6 +236,7 @@ backend/
   scripts/story_probe.py   Whole calls with scripted callers, on the real model (spoilers)
   tests/                   pytest, offline and live
 docs/testing.md            What the tests cover, and the scripts for test calls (spoilers)
+docs/architecture.html     Architecture diagram (source); architecture.png is its render
 story/premise.md           The story and its decisions (spoilers)
 ```
 

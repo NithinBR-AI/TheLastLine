@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Last Line · architecture</title>
+<style>
+  /* Rendered to docs/architecture.png at 1240 x 1440. The call page's palette (backend/app/static/call.css).
+     Spoiler-free: it shows how a call works, not how the story ends. */
+  :root {
+    --walnut: #1a120d; --walnut-light: #261b14; --panel: #21170f; --line: #3a2c20; --brass: #b8925a; --brass-dim: #6e5636;
+    --paper: #efe6d2; --soft: #d9cdb6; --muted: #a89c86; --amber: #f2a93b; --ember: #d0644f; --teal: #7fb8a4; --plum: #b49ad0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  /* The diagram is a fixed 1240 x 1440 sheet, centred in the window and scrollable; the PNG is a render at 1240 wide. */
+  html { background: #0b0705; overflow: auto; }
+  body { width: 1240px; height: 1440px; margin: 0 auto; color: var(--paper); font-family: Georgia, "Times New Roman", serif;
+    position: relative; background: radial-gradient(ellipse at 50% 18%, #2e2117 0%, #150e09 50%, #0b0705 100%); }
+  .mono { font-family: Consolas, "Courier New", monospace; }
+
+  .head { text-align: center; padding-top: 38px; }
+  .ribbons { display: flex; gap: 12px; justify-content: center; }
+  .ribbon { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--brass); border: 1.5px solid var(--brass-dim); border-radius: 4px; padding: 7px 14px; }
+  .ribbon.main { color: #1a120d; background: var(--amber); border-color: var(--amber); }
+  h1 { font-size: 40px; font-weight: 400; margin-top: 22px; letter-spacing: 0.01em; }
+  h1 .hl { color: var(--amber); font-style: italic; }
+  .lede { font-size: 17px; line-height: 1.5; color: var(--soft); width: 900px; margin: 12px auto 0; }
+  .stack { font-family: Consolas, "Courier New", monospace; font-size: 12.5px; color: var(--muted); margin-top: 12px; letter-spacing: 0.04em; }
+
+  .cols { position: absolute; top: 236px; left: 40px; right: 40px; display: grid; grid-template-columns: 220px 1fr 220px; gap: 22px; }
+  .side h3 { font-family: Consolas, "Courier New", monospace; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin: 4px 0 10px; }
+  .side h3 + .box { margin-top: 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--brass); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .box b { display: block; font-size: 16px; font-weight: 700; }
+  .box span { display: block; font-size: 13.5px; line-height: 1.4; color: var(--soft); margin-top: 4px; }
+  .box.amber { border-left-color: var(--amber); } .box.teal { border-left-color: var(--teal); } .box.plum { border-left-color: var(--plum); }
+  .gap { height: 14px; }
+
+  .pipe { position: relative; border: 1.5px solid var(--brass-dim); border-radius: 14px; padding: 30px 18px 18px; background: rgba(26,18,13,0.6); }
+  .pipe-tag { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-family: Consolas, "Courier New", monospace; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: #1a120d; background: var(--brass); padding: 5px 12px; border-radius: 4px; }
+  .step { background: var(--walnut-light); border: 1px solid var(--line); border-left: 4px solid var(--amber); border-radius: 10px; padding: 14px 16px; }
+  .step + .arrow { text-align: center; color: var(--muted); font-size: 16px; line-height: 22px; }
+  .step .n { font-family: Consolas, "Courier New", monospace; font-size: 12px; letter-spacing: 0.14em; color: var(--amber); text-transform: uppercase; }
+  .step h4 { font-size: 19px; font-weight: 700; margin-top: 3px; }
+  .step p { font-size: 14px; line-height: 1.45; color: var(--soft); margin-top: 6px; }
+  .step .tags { font-family: Consolas, "Courier New", monospace; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .step .tags b { color: var(--amber); font-weight: 400; }
+  .step.handoff { border-left-color: var(--teal); } .step.handoff .n, .step.handoff .tags b { color: var(--teal); }
+  .loop { margin-top: 12px; border: 1px dashed var(--brass-dim); border-radius: 10px; padding: 10px 14px; text-align: center; font-size: 14px; color: var(--soft); }
+  .loop b { color: var(--teal); font-weight: 400; }
+
+  .band { position: absolute; left: 40px; right: 40px; border: 1.5px solid var(--line); border-radius: 14px; padding: 26px 18px 16px; }
+  .band-tag { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+    font-family: Consolas, "Courier New", monospace; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; padding: 5px 12px; border-radius: 4px; }
+  .band .intro { text-align: center; font-size: 15px; color: var(--soft); margin-bottom: 12px; }
+  .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .cell { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 11px 12px; text-align: center; }
+  .cell b { display: block; font-size: 15px; }
+  .cell span { display: block; font-size: 13px; line-height: 1.4; color: var(--soft); margin-top: 4px; }
+  .plot { top: 1046px; border-color: rgba(180,154,208,0.45); }
+  .plot .band-tag { background: var(--plum); color: #1a120d; }
+  .plot .cell b { color: var(--plum); }
+  .safe { top: 1232px; border-color: rgba(208,100,79,0.45); }
+  .safe .band-tag { background: var(--ember); color: #1a120d; }
+  .safe .cell b { color: var(--ember); }
+</style>
+</head>
+<body>
+  <div class="head">
+    <div class="ribbons">
+      <span class="ribbon main">Twilio Voice AI Hackathon · Track 2</span>
+      <span class="ribbon">The Voice-First NPC</span>
+    </div>
+    <h1>The Last Line — <span class="hl">one call, one session per person</span></h1>
+    <p class="lede">You place one call. Every person Elias puts you through to is their own Conversation Relay session, with their own
+      voice and prompt. Goodbye ends the session, and Twilio asks the app who comes next.</p>
+    <p class="stack">Twilio Voice JavaScript SDK · Programmable Voice · Conversation Relay · ElevenLabs · Deepgram · Mistral Large 3 on Amazon Bedrock · FastAPI on Vercel</p>
+  </div>
+
+  <div class="cols">
+    <div class="side">
+      <h3>The caller</h3>
+      <div class="box amber"><b>Browser</b><span>The call page. Voice JavaScript SDK over WebRTC, with a 10-minute Access Token that can only place this call</span></div>
+      <div class="box amber"><b>Phone</b><span>A Programmable Voice number whose calls go to the same <span class="mono" style="display:inline">/twiml</span></span></div>
+      <div class="gap"></div>
+      <h3>Twilio</h3>
+      <div class="box"><b>Conversation Relay</b><span>Speech to text, text to speech, turn-taking and interruptions, per session</span></div>
+      <div class="box"><b>Voices and hearing</b><span>ElevenLabs v4, a different voice per person, <span class="mono" style="display:inline">en-GB</span>. Deepgram <span class="mono" style="display:inline">nova-3-general</span> with story hints</span></div>
+    </div>
+
+    <div class="pipe">
+      <div class="pipe-tag">One call · a new session at every connection</div>
+
+      <div class="step">
+        <div class="n">1 · Dial</div>
+        <h4>The call reaches the exchange</h4>
+        <p>The browser gets a token from <span class="mono">/token</span> (exchange code required) and dials the TwiML App; the phone number rings the same place. <span class="mono">/twiml</span> checks Twilio's signature.</p>
+        <div class="tags"><b>/token</b> · TwiML App · <b>/twiml</b> · X-Twilio-Signature</div>
+      </div>
+      <div class="arrow">↓</div>
+
+      <div class="step">
+        <div class="n">2 · Session</div>
+        <h4>Elias answers</h4>
+        <p><span class="mono">&lt;Connect&gt;&lt;ConversationRelay&gt;</span> starts his session: his welcome greeting, his voice, the speech settings, and the call's state in <span class="mono">&lt;Parameter&gt;</span>. No database: the state travels with the call.</p>
+        <div class="tags"><b>welcomeGreeting</b> · voice · ttsLanguage · hints · applicationReconnect</div>
+      </div>
+      <div class="arrow">↓</div>
+
+      <div class="step">
+        <div class="n">3 · Each turn</div>
+        <h4>The person on the line answers</h4>
+        <p>Conversation Relay sends what you said over a signed WebSocket. The app adds that person's prompt and where the call has got to, and the model replies in fixed JSON: what to say, and whether to connect or hang up. Code checks it before it is spoken.</p>
+        <div class="tags"><b>/relay</b> · JSON mode · 8-second deadline · interrupt keeps only what was heard</div>
+      </div>
+      <div class="arrow">↓</div>
+
+      <div class="step handoff">
+        <div class="n">4 · Handoff</div>
+        <h4>Put through, or goodbye</h4>
+        <p>The session ends with handoff data. Twilio requests <span class="mono">/twiml/after</span>, which starts the next person's session with their own greeting and voice. Sessions close in character before 3.5 minutes, inside the host's socket limit.</p>
+        <div class="tags"><b>end + handoffData</b> · <b>&lt;Connect action&gt;</b> · <b>/twiml/after</b></div>
+      </div>
+      <div class="loop">Elias → <b>the Conductor</b>, <b>the Stationmaster</b> or <b>her</b> → goodbye → back to Elias, one line fewer · three lines in all</div>
+    </div>
+
+    <div class="side">
+      <h3>The call page</h3>
+      <div class="box teal"><b>The switchboard</b><span>Lamps go dark as lines are used; the plug moves to whoever is on the line</span></div>
+      <div class="box teal"><b>Show the wiring</b><span>A live list of the Twilio events on the call: sessions, voices, reply times, interruptions, handoffs</span></div>
+      <div class="box teal"><b>Call Message Events</b><span>User-defined messages on the call drive both, in the browser only. They never carry what anyone said</span></div>
+      <div class="gap"></div>
+      <h3>The model</h3>
+      <div class="box plum"><b>Mistral Large 3</b><span>On Amazon Bedrock, one adapter. Chosen from 18 models screened for latency and rule-following</span></div>
+    </div>
+  </div>
+
+  <div class="band plot">
+    <div class="band-tag">Code owns the plot · the model plays the part</div>
+    <p class="intro">The story's turning points never depend on the model getting it right.</p>
+    <div class="cells">
+      <div class="cell"><b>The line count</b><span>Three lines, counted by the app; a wrong "no lines left" is corrected</span></div>
+      <div class="cell"><b>Who you reach</b><span>Connections are checked; a misheard name still reaches the right person</span></div>
+      <div class="cell"><b>The lines that must land</b><span>Spoken by the app, word for word, when the call reaches them</span></div>
+      <div class="cell"><b>Where the call is</b><span>Stored by the session, never read back from what anyone said</span></div>
+    </div>
+  </div>
+
+  <div class="band safe">
+    <div class="band-tag">Safety</div>
+    <div class="cells">
+      <div class="cell"><b>Only from Twilio</b><span>Every webhook and WebSocket handshake is signature-checked</span></div>
+      <div class="cell"><b>Only with the code</b><span>Browser calls need the exchange code; the token can only place this call</span></div>
+      <div class="cell"><b>Nothing said on the page</b><span>Page messages are allow-listed fields: no words, no story state</span></div>
+      <div class="cell"><b>Read back carefully</b><span>Everything from Twilio is validated and clamped</span></div>
+    </div>
+  </div>
+</body>
+</html>
