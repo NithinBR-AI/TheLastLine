@@ -18,6 +18,12 @@ _MARKED = re.compile(r"<!-- PROMPT START -->(.*?)<!-- PROMPT END -->", re.DOTALL
 OPERATOR = "elias"
 WITNESSES = ("conductor", "stationmaster", "passenger")
 
+# Handoff sounds (app/static/sounds, made by scripts/gen_sounds.py), played before a session starts.
+# A person you are put through to has their own; coming back to Elias is a switchboard click.
+# The call's first session, Elias answering, has none, so the call opens at once.
+SOUNDS = {"conductor": "conductor.wav", "stationmaster": "stationmaster.wav", "passenger": "her.wav"}
+RETURN_SOUND = "switchboard.wav"
+
 
 @dataclass(frozen=True)
 class Character:

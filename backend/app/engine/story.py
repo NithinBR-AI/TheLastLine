@@ -13,7 +13,7 @@ import json
 import re
 from dataclasses import dataclass, field
 
-from app.characters.registry import CHARACTERS, OPERATOR, WITNESSES
+from app.characters.registry import CHARACTERS, OPERATOR, RETURN_SOUND, SOUNDS, WITNESSES
 
 TOTAL_LINES = 3
 MAX_ASKED_CHARS = 120
@@ -211,6 +211,13 @@ def greeting_for(key: str, state: CallState) -> str:
     if state.lines_used == 2 and not asked_for_her:
         return f"{dark} You have {left} left. People who call on the last night usually already know who they want."
     return f"{dark}{own} You have {left} left."
+
+
+def sound_for(key: str, state: CallState) -> str | None:
+    """The handoff sound file played before this session, or None (the call opens straight into Elias)."""
+    if key == OPERATOR:
+        return RETURN_SOUND if state.returning_from else None
+    return SOUNDS.get(key)
 
 
 @dataclass(frozen=True)

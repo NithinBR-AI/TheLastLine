@@ -7,8 +7,13 @@ comes back as a cheap 304.
 """
 from __future__ import annotations
 
+import mimetypes
+
 from fastapi.staticfiles import StaticFiles
 from starlette.types import Receive, Scope, Send
+
+# Twilio's <Play> accepts audio/wav, audio/wave and audio/x-wav. Fix the type rather than trust each Python version's table.
+mimetypes.add_type("audio/x-wav", ".wav")
 
 
 class FreshStaticFiles(StaticFiles):

@@ -95,6 +95,7 @@ There is no script to follow. Every call goes differently, depending on who you 
 | **Speech recognition** (`transcriptionProvider`, `speechModel`, `hints`) | Pinned to Deepgram `nova-3-general` rather than the account default, and biased toward the words this story needs: "Was it me", conductor, stationmaster, platform two, northbound, marked absent, the word. When a line still arrives garbled, the characters work out what the caller meant and only ask them to repeat if it is truly unclear; a misheard name ("contractor", "station master") still reaches the right person |
 | **Interruptions** (`utteranceUntilInterrupt`) | Talk over someone and they remember only what you heard |
 | **Non-interruptible lines** | "Putting you through" can't be talked over; the line clicks through |
+| **`<Play>` before a session** | A short sound before each connection: a train whistle for the Conductor, a station chime for the Stationmaster, wind for her, and a switchboard click when you come back to Elias. The call itself opens straight into Elias. Made from scratch by `scripts/gen_sounds.py`, served by the app |
 | **Session end with handoff data**, `<Connect action>` | Saying goodbye returns you to the exchange, one line fewer |
 | **Custom parameters** (`<Parameter>`) | Each new session knows who is on the line and what has happened so far |
 | **Reconnect** (`application_reconnect`) | The call stays up if the host drops a socket, though the character's memory of that conversation starts again |
@@ -129,7 +130,7 @@ The diagram at the top shows the whole flow. Step by step:
 1. In the browser, the page gets a short-lived token from `/token` and places the call through the TwiML App. On the phone, the number's incoming calls go to the same place.
 2. `/twiml` starts a Conversation Relay session for Elias. Conversation Relay handles speech to text, text to speech, turn-taking and interruptions; our server talks to it over a signed WebSocket.
 3. Each caller turn goes to that character's prompt on the model, which replies in a fixed JSON shape.
-4. When Elias connects someone, the session ends with a handoff. Twilio requests `/twiml/after`, which starts the next character's session with their own greeting and voice.
+4. When Elias connects someone, the session ends with a handoff. Twilio requests `/twiml/after`, which plays a short sound and then starts the next character's session with their own greeting and voice.
 5. As each session starts, and on every reply, interruption and handoff, the server sends a user-defined message on the call. The Voice SDK delivers it to the page, which moves the switchboard and adds to the wiring list. It carries nothing the caller said.
 6. Everything read back in from Twilio is signature-checked, validated and clamped.
 
@@ -147,7 +148,7 @@ The diagram at the top shows the whole flow. Step by step:
 
 ## Testing
 
-478 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script, read back from the transcripts that `LOG_TRANSCRIPTS` writes to the server log. See [`docs/testing.md`](docs/testing.md).
+497 offline tests run in GitHub Actions on every push. Live tests play whole calls with scripted callers against the real model (`scripts/story_probe.py`), and those transcripts are read before a story change ships, and real calls are checked against a step-by-step script, read back from the transcripts that `LOG_TRANSCRIPTS` writes to the server log. See [`docs/testing.md`](docs/testing.md).
 
 ---
 
@@ -231,9 +232,10 @@ backend/
       call_messages.py     Switchboard and wiring updates to the caller's page (Call Message Events)
       twiml.py             TwiML returned to Twilio
     security/twilio_validation.py  Twilio signature checks
-    static/                The call page (call.html, call.js, call.css)
+    static/                The call page (call.html, call.js, call.css) and the handoff sounds (sounds/)
     static_files.py        Static files that browsers re-check on every load
   scripts/story_probe.py   Whole calls with scripted callers, on the real model (spoilers)
+  scripts/gen_sounds.py    Makes the handoff sounds into app/static/sounds
   tests/                   pytest, offline and live
 docs/testing.md            What the tests cover, and the scripts for test calls (spoilers)
 docs/architecture.html     Architecture diagram (source); architecture.png is its render

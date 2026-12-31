@@ -31,6 +31,7 @@ On Windows PowerShell set `$env:RUN_LIVE="1"` first. `LIVE_RUNS` (default 3) set
 | Switchboard updates | `test_call_messages.py` | No | Each session start sends one message to the caller's page (who is on the line, lines used) and nothing the caller said; only real Twilio call SIDs, never the practice line; a failed send is logged by error type and never touches the call. Tests never call Twilio |
 | Calling routes | `test_inbound.py` | No | Twilio signatures on every request and handshake, access code and token grants, TwiML for each character, handoffs to the next session, the call page never naming her |
 | App basics | `test_app_basics.py` | No | `/health` answers; unknown routes are 404; `vercel.json` matches the entrypoint and the plan's time limit |
+| Handoff sounds | `test_sounds.py` | No | A `<Play>` before each session except Elias's first; a sound for each person you are put through to and a switchboard click on coming back to Elias; https links behind https; nothing played on a hang-up; every sound a short mono WAV, served without a signature as a type Twilio plays; no unused files |
 | Architecture | `test_architecture.py` | No | Import direction between packages; only `engine/llm.py` imports the OpenAI SDK; the app runs without local-only tools |
 | Repo hygiene | `test_repo_hygiene.py` | No | No secrets, `.env`, caches or run output tracked; `.env.example` lists exactly the variables the code reads; README paths exist |
 | Scripted callers | `test_story_probe.py`, `test_narrative_checks.py` | No | Each caller in `scripts/story_probe.py`, played with a stub model, follows its script to the end of the call and hears her fixed lines in order; the reply checkers used by live tests |
@@ -94,6 +95,10 @@ Click **Show the wiring** on the board before lifting the receiver: it lists the
 Watch the board while you listen. Each time a line clicks over, the plug moves to whoever you are talking to (the fourth, unmarked jack is her), and when you are put through, one line lamp goes dark.
 
 **Reporting a problem:** the time of the call, the test and step, and what was said. The call is in the Twilio Console under **Monitor > Logs > Calls**, and the server side in Vercel under **Logs** (search for `switchboard update failed` if the board does not move).
+
+### Sounds between lines
+
+A short sound plays before each connection, for one to two seconds, and the plug and lamps on the board move after it. The call opens straight into Elias with no sound. Listen for: a train whistle before the Conductor, a three-note chime before the Stationmaster, a gust of wind before her, and a switchboard click each time you come back to Elias. If a sound is missing, the call still carries on; tell the maintainer which one.
 
 ### Lines the app always says
 

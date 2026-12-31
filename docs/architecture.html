@@ -120,8 +120,8 @@
       <div class="step handoff">
         <div class="n">4 · Handoff</div>
         <h4>Put through, or goodbye</h4>
-        <p>The session ends with handoff data. Twilio requests <span class="mono">/twiml/after</span>, which starts the next person's session with their own greeting and voice. Sessions close in character before 3.5 minutes, inside the host's socket limit.</p>
-        <div class="tags"><b>end + handoffData</b> · <b>&lt;Connect action&gt;</b> · <b>/twiml/after</b></div>
+        <p>The session ends with handoff data. Twilio requests <span class="mono">/twiml/after</span>, which plays a short sound and starts the next person's session with their own greeting and voice. Sessions close in character before 3.5 minutes, inside the host's socket limit.</p>
+        <div class="tags"><b>end + handoffData</b> · <b>&lt;Connect action&gt;</b> · <b>/twiml/after</b> · <b>&lt;Play&gt;</b></div>
       </div>
       <div class="loop">Elias → <b>the Conductor</b>, <b>the Stationmaster</b> or <b>her</b> → goodbye → back to Elias, one line fewer · three lines in all</div>
     </div>

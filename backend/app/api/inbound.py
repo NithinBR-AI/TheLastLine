@@ -47,6 +47,8 @@ def session_twiml(request: Request, settings: Settings, session: story.NextSessi
     """TwiML that starts one character's Conversation Relay session."""
     relay_scheme = "wss" if request.url.scheme == "https" else "ws"
     character = registry.get(session.character)
+    sound = story.sound_for(session.character, session.state)
+    play_url = str(request.url.replace(path=f"/static/sounds/{sound}", query="")) if sound else ""
     return twiml.connect_relay(
         relay_url=str(request.url.replace(scheme=relay_scheme, path="/relay", query="")),
         action_url=str(request.url.replace(path="/twiml/after", query="")),
@@ -58,6 +60,7 @@ def session_twiml(request: Request, settings: Settings, session: story.NextSessi
         speech_model=registry.SPEECH_MODEL,
         voice=getattr(settings, character.voice_setting),
         parameters={"character": session.character, "state": session.state.to_param()},
+        play_url=play_url,
     )
 
 

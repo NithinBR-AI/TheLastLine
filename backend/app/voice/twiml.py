@@ -16,14 +16,18 @@ def connect_relay(
     speech_model: str = "",
     voice: str,
     parameters: dict[str, str],
+    play_url: str = "",
 ) -> str:
     """Start a Conversation Relay session for one character.
 
     `parameters` reach our WebSocket in the setup message (customParameters).
     `action_url` receives Twilio's request when the session ends, which is where
     the next character's session is started (transition option D).
+    `play_url`, if given, is a short sound Twilio plays to the caller before the session starts.
     """
     response = VoiceResponse()
+    if play_url:
+        response.play(play_url)
     connect = response.connect(action=action_url)
     attrs = {
         "url": relay_url,
